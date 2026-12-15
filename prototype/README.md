@@ -1,0 +1,26 @@
+# ArtHub API
+
+ArtHub.pdf describes a buyer, artist and admin marketplace. Its MERN and PHP/MySQL sections conflict. This implementation uses strict TypeScript, Express and PostgreSQL (pg). Zod validates inputs, Nodemailer sends codes, jsonwebtoken signs sessions and express-rate-limit limits authentication attempts per IP per process.
+
+## Local setup
+
+Use Node 24 and create an empty PostgreSQL database named arthub. The database account needs permission to create tables and indexes. Startup applies schema.sql automatically.
+
+1. Run `npm ci` and `Copy-Item .env.example .env` in PowerShell.
+2. Set DATABASE_URL and configure authenticated SMTP with TLS (465 or STARTTLS on 587) and a valid sender. Set JWT_SECRET to the output of `node -p "require('crypto').randomBytes(32).toString('hex')"`.
+3. Run `npm run build` then `npm start`. Default URL is http://localhost:3000. Use HTTPS in production.
+4. Run `npm test` independently for an isolated PGlite integration test with simulated mail.
+
+## JSON requests
+
+- POST /auth/register or /auth/resend with {"email":"artist@example.org"}. Codes expire after 15 minutes. Wait 60 seconds before resending. A new code replaces the previous one.
+- POST /auth/verify with {"code":"paste emailed code","name":"Sam","role":"artist","password":"Example!123"}. Choose buyer or artist. Use at least eight characters including uppercase, lowercase and a symbol. The account password is set during verification.
+- POST /auth/login with email and password. Use the returned token as `Authorization: Bearer <token>` for one hour. GET /me returns the current account.
+- GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
+- Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"imageUrl":"https://example.org/image.jpg"}. Owners and admins can DELETE /artworks/:id.
+- Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
+- Bootstrap the first trusted admin in PostgreSQL with `UPDATE users SET role='admin' WHERE email='replace@example.org' AND verified_at IS NOT NULL;`. Admins PATCH /users/:id/role with {"role":"artist"} for other users.
+
+## Remaining PDF scope
+
+No frontend or deployment is included. Google OAuth, image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.
