@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 2` to build the relational schema and migration.
+**Next action** — Say `do step 3` to organize the Express application.
 
 ## How to work through the plan
 
@@ -34,11 +34,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `3668920`. From the root, `npm --prefix backend run lint` and `npm --prefix backend test` passed, including client generation, compilation and three tests. Prisma and pg shared a fresh PGlite database over a PostgreSQL socket. Missing and malformed URLs were rejected. `node scripts/smoke.mjs --isolated` passed on ports 3100 and 4100 while the existing preview stayed online. No persistent database credentials were configured.
 
-- [ ] **Step 2 — Relational schema and migration** · `API+API`
+- [x] **Step 2 — Relational schema and migration** · `API+API`
 
   Model identity, artworks, uploads and favorites with UUIDs and integer cents. Add a migration and repeatable development fixtures.
 
   **Acceptance check** — Migrate an empty database and a prototype copy. Verify IDs, foreign keys, unique favorites and stable counts after a second seed.
+
+  Completed in `0c9c30a` and `efbd363`. Backend lint and `npm --prefix backend test` passed all four tests. On isolated PGlite databases, `prisma migrate deploy` and `prisma migrate diff` confirmed an empty install with no schema drift. On a populated prototype copy, `prisma migrate resolve --applied 0001_prototype`, deploy and two `prisma db seed` runs preserved the original user and added no duplicates. `node scripts/smoke.mjs --isolated` passed. No persistent database was changed.
 
 - [ ] **Step 3 — Express application structure** · `API`
 
