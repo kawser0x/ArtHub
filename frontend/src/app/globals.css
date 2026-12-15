@@ -1,0 +1,155 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "../styles/tokens.css";
+
+body {
+  font:
+    16px/1.6 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+.wrap {
+  width: min(1280px, 92%);
+  margin: auto;
+}
+header {
+  height: 80px;
+  border-bottom: 1px solid var(--ah-line);
+}
+.brand,
+h1,
+h2 {
+  font-family: "Source Serif 4 Variable", Georgia, serif;
+  font-weight: 600;
+}
+.brand {
+  font-size: 28px;
+  color: var(--ah-primary);
+}
+nav {
+  font-size: 14px;
+  font-weight: 600;
+}
+nav a:hover,
+footer a:hover {
+  text-decoration: underline;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+  align-items: center;
+  padding-block: 64px;
+}
+.eyebrow {
+  color: var(--ah-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 12px;
+  font-weight: 700;
+}
+h1 {
+  font-size: clamp(42px, 5.3vw, 80px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  margin-block: 22px;
+}
+em {
+  display: block;
+  color: var(--ah-primary);
+}
+.intro {
+  max-width: 430px;
+  color: var(--ah-muted);
+  font-size: 18px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding: 13px 22px;
+  border-radius: 10px;
+  margin-top: 30px;
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+  font-weight: 600;
+}
+.cta:hover {
+  background: var(--ah-hover);
+}
+figure {
+  background: var(--ah-surface);
+  padding: 16px;
+  border: 1px solid var(--ah-line);
+}
+figure img {
+  width: 100%;
+  height: auto;
+}
+figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  font-size: 14px;
+}
+figcaption span,
+article p {
+  color: var(--ah-muted);
+}
+#collection {
+  padding: 48px 0 88px;
+  border-top: 1px solid var(--ah-line);
+}
+h2 {
+  font-size: clamp(26px, 3vw, 40px);
+}
+input {
+  padding: 10px 16px;
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-outline);
+  border-radius: 10px;
+  max-width: 100%;
+}
+article {
+  border: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+  border-radius: 14px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+article img {
+  width: 100%;
+  aspect-ratio: 10/9;
+  object-fit: contain;
+  background: var(--ah-subtle);
+}
+h3 {
+  font-weight: 600;
+  font-size: 18px;
+}
+article p {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+footer {
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+  padding: 36px 0;
+}
+@media (max-width: 700px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-block: 40px;
+  }
+  nav {
+    font-size: 12px;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 22px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+}

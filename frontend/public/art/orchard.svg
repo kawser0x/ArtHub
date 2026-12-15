@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 540">
+<rect width="600" height="540" fill="#f1dec1"/>
+<path fill="#eaa83e" d="M0 0H600V600H0z"/><path d="M340 580Q80 160 497 0M244 261Q420 110 600 188" fill="none" stroke="#263b2a" stroke-width="13"/><ellipse cx="155" cy="130" rx="62" ry="155" transform="rotate(-45 155 130)" fill="#214530"/><ellipse cx="348" cy="90" rx="62" ry="155" transform="rotate(40 348 90)" fill="#214530"/><ellipse cx="452" cy="291" rx="62" ry="155" transform="rotate(32 452 291)" fill="#214530"/><ellipse cx="127" cy="405" rx="62" ry="155" transform="rotate(-54 127 405)" fill="#214530"/><ellipse cx="451" cy="448" rx="62" ry="155" transform="rotate(47 451 448)" fill="#214530"/><g fill="#c44320"><circle cx="263" cy="323" r="114"/><circle cx="498" cy="171" r="89"/></g>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/></filter>
+<rect width="600" height="540" filter="url(#paper)" opacity=".26" style="mix-blend-mode:multiply"/>
+</svg>

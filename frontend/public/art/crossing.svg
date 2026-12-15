@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 540">
+<rect width="600" height="540" fill="#f1dec1"/>
+<path fill="#c4573c" d="M0 0H600V600H0z"/><path fill="#f4dcad" d="M80 600V260a220 220 0 0 1 440 0V600"/><path fill="#182f47" d="M178 600V280a122 122 0 0 1 244 0V600"/><path fill="#de8a58" d="M0 520L600 292V600H0"/><path fill="#833838" d="M600 292L330 600H600"/>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/></filter>
+<rect width="600" height="540" filter="url(#paper)" opacity=".26" style="mix-blend-mode:multiply"/>
+</svg>

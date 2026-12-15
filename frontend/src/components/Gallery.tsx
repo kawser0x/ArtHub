@@ -1,0 +1,94 @@
+"use client";
+import { Button } from "@heroui/react";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import Price from "./Price";
+
+type Artwork = {
+  id: string;
+  title: string;
+  artist_name: string;
+  image_url: string;
+  price_cents: number;
+  description: string;
+};
+export default function Gallery() {
+  const [items, setItems] = useState<Artwork[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading",
+  );
+  const [query, setQuery] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/artworks", { signal: controller.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error();
+        const rows: Artwork[] = await r.json();
+        setItems(rows);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("failed");
+      });
+    return () => controller.abort();
+  }, [attempt]);
+  const matches = items.filter((item) =>
+    (item.title + " " + item.artist_name)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <section id="collection" className="wrap">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <h2>Featured artworks</h2>
+        <input
+          type="search"
+          placeholder="Search title or artist"
+          aria-label="Search featured artworks"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {status === "loading" && <p role="status">Loading artwork…</p>}
+      {status === "failed" && (
+        <div role="alert">
+          The gallery could not load.{" "}
+          <Button
+            onPress={() => {
+              setStatus("loading");
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+      {status === "ready" && !matches.length && (
+        <p role="status">
+          {items.length
+            ? "No matching artworks."
+            : "No artworks published yet."}
+        </p>
+      )}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+        {matches.map((item) => (
+          <article key={item.id}>
+            <Image
+              unoptimized
+              width={600}
+              height={540}
+              src={item.image_url}
+              alt={item.title}
+            />
+            <div className="p-4">
+              <h3>{item.title}</h3>
+              <p>{item.artist_name}</p>
+              <Price cents={item.price_cents} />
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
