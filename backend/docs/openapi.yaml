@@ -1,0 +1,866 @@
+openapi: 3.0.3
+info:
+  title: ArtHub API
+  version: 1.0.0
+  description: >-
+    Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Authentication is
+    limited to 30 requests per IP per 15 minutes, including at most five code requests.
+servers:
+  - url: /api
+paths:
+  /health:
+    get:
+      summary: Check database connectivity
+      responses:
+        '200':
+          description: Check database connectivity
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /auth/register:
+    post:
+      summary: Request a verification code valid for 15 minutes
+      responses:
+        '202':
+          description: Request a verification code valid for 15 minutes
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Email'
+  /auth/resend:
+    post:
+      summary: Request a verification code valid for 15 minutes
+      responses:
+        '202':
+          description: Request a verification code valid for 15 minutes
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          $ref: '#/components/responses/Error503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Email'
+  /auth/verify:
+    post:
+      summary: Verify code and create credentials
+      responses:
+        '201':
+          description: Verify code and create credentials
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verified'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Verify'
+  /auth/login:
+    post:
+      summary: Issue a one-hour bearer token
+      responses:
+        '200':
+          description: Issue a one-hour bearer token
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /me:
+    get:
+      summary: Read signed-in profile
+      responses:
+        '200':
+          description: Read signed-in profile
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security:
+        - bearerAuth: []
+  /artworks:
+    get:
+      summary: Browse by title and category, newest first
+      responses:
+        '200':
+          description: Browse by title and category, newest first
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - name: category
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+    post:
+      summary: Publish as an artist
+      responses:
+        '201':
+          description: Publish as an artist
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artwork'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Listing'
+      security:
+        - bearerAuth: []
+  /artworks/{id}:
+    get:
+      summary: Read artwork
+      responses:
+        '200':
+          description: Read artwork
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artwork'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+    put:
+      summary: Replace owned artwork details
+      responses:
+        '200':
+          description: Replace owned artwork details
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artwork'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Listing'
+      security:
+        - bearerAuth: []
+    delete:
+      summary: Delete as owner or admin
+      responses:
+        '204':
+          description: Delete as owner or admin
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+  /favorites:
+    get:
+      summary: List buyer favorites
+      responses:
+        '200':
+          description: List buyer favorites
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Favorites'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security:
+        - bearerAuth: []
+  /favorites/{id}:
+    put:
+      summary: Save a buyer favorite
+      responses:
+        '204':
+          description: Save a buyer favorite
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+    delete:
+      summary: Remove a buyer favorite
+      responses:
+        '204':
+          description: Remove a buyer favorite
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+  /users/{id}/role:
+    patch:
+      summary: Change another verified user’s role as admin
+      responses:
+        '200':
+          description: Change another verified user’s role as admin
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleUpdate'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Role'
+      security:
+        - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Error400:
+      description: INVALID_INPUT, INVALID_JSON or INVALID_CODE
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: UNAUTHORIZED
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error403:
+      description: FORBIDDEN
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: NOT_FOUND. Also returned for unknown routes.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: CONFLICT
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error413:
+      description: PAYLOAD_TOO_LARGE
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error415:
+      description: UNSUPPORTED_MEDIA_TYPE
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error429:
+      description: RATE_LIMITED
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error500:
+      description: INTERNAL_ERROR
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error503:
+      description: DATABASE_UNAVAILABLE or MAIL_UNAVAILABLE
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+            format: uuid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      required:
+        - status
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          type: string
+          enum:
+            - buyer
+            - artist
+            - admin
+      required:
+        - id
+        - email
+        - name
+        - role
+    Email:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+        - email
+    Receipt:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
+    Verify:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[a-f0-9]{48}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          description: Include uppercase, lowercase and a symbol.
+        role:
+          type: string
+          enum:
+            - buyer
+            - artist
+          default: buyer
+      required:
+        - code
+        - name
+        - password
+    Verified:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          type: string
+          enum:
+            - buyer
+            - artist
+            - admin
+      required:
+        - id
+        - name
+        - role
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          maxLength: 128
+      required:
+        - email
+        - password
+    Token:
+      type: object
+      properties:
+        token:
+          type: string
+      required:
+        - token
+    Listing:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        category:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 5000
+        imageUrl:
+          type: string
+          format: uri
+          pattern: ^https://
+          maxLength: 2048
+        priceCents:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        stock:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+      required:
+        - title
+        - category
+        - description
+        - imageUrl
+        - priceCents
+        - stock
+    Artwork:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        artist:
+          type: string
+          format: uuid
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 5000
+        category:
+          type: string
+          minLength: 1
+          maxLength: 120
+        image_url:
+          type: string
+        price_cents:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        stock:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        currency:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        upload_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - id
+        - artist
+        - title
+        - description
+        - category
+        - image_url
+        - price_cents
+        - stock
+        - currency
+        - created_at
+        - updated_at
+        - upload_id
+    Catalog:
+      type: array
+      maxItems: 40
+      items:
+        allOf:
+          - $ref: '#/components/schemas/Artwork'
+          - type: object
+            properties:
+              artist_name:
+                type: string
+            required:
+              - artist_name
+    Favorites:
+      type: array
+      items:
+        $ref: '#/components/schemas/Artwork'
+    Role:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+            - buyer
+            - artist
+            - admin
+      required:
+        - role
+    RoleUpdate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - buyer
+            - artist
+            - admin
+      required:
+        - id
+        - role
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid
+          required:
+            - code
+            - message
+            - requestId
+      required:
+        - error

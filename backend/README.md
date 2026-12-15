@@ -31,6 +31,8 @@ After migrations, point DATABASE_URL at a development database and run `npm run 
 
 ## JSON requests
 
+The [OpenAPI contract](docs/openapi.yaml) lists the current routes and response shapes. Send JSON bodies with Content-Type application/json. Requests over 32 KiB receive HTTP 413. Each response includes an X-Request-Id header. For errors, read `error.code`, `error.message` and `error.requestId` from the JSON response. Unknown routes return HTTP 404 with code NOT_FOUND.
+
 Prefix every route listed below with /api. GET /api/health checks connectivity to PostgreSQL.
 
 - POST /auth/register or /auth/resend with {"email":"artist@example.org"}. Codes expire after 15 minutes. Wait 60 seconds before resending. A new code replaces the previous one.
