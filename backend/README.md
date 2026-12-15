@@ -29,5 +29,4 @@ Prefix every route listed below with /api. GET /api/health checks connectivity t
 
 ## Remaining PDF scope
 
-No frontend or deployment is included. Google OAuth, image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.
-
+The frontend lives in ../frontend. Deployment is pending. Google OAuth, image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.
