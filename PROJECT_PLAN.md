@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 3` to organize the Express application.
+**Next action** — Say `do step 4` to integrate Better Auth.
 
 ## How to work through the plan
 
@@ -42,11 +42,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `0c9c30a` and `efbd363`. Backend lint and `npm --prefix backend test` passed all four tests. On isolated PGlite databases, `prisma migrate deploy` and `prisma migrate diff` confirmed an empty install with no schema drift. On a populated prototype copy, `prisma migrate resolve --applied 0001_prototype`, deploy and two `prisma db seed` runs preserved the original user and added no duplicates. `node scripts/smoke.mjs --isolated` passed. No persistent database was changed.
 
-- [ ] **Step 3 — Express application structure** · `API`
+- [x] **Step 3 — Express application structure** · `API`
 
   Separate config, routing, input validation and error handling. Document the /api contract in OpenAPI.
 
   **Acceptance check** — Health, malformed input and unknown routes return documented responses without leaking secrets.
+
+  Completed in `91e613e`. `npm --prefix backend run lint`, `npm --prefix backend test` (build and five tests) and `node scripts/smoke.mjs --isolated` passed. Compared the [OpenAPI contract](backend/docs/openapi.yaml) with Express and confirmed all 15 operations match and 103 references resolve. HTTP tests cover redaction, request IDs, malformed requests, missing routes and database failures.
 
 - [ ] **Step 4 — Better Auth integration** · `API+API`
 
