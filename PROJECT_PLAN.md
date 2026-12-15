@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 5` to implement roles and account access.
+**Next action** — Say `do step 6` to implement email verification safeguards.
 
 ## How to work through the plan
 
@@ -58,11 +58,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `9fd8d7a` and `291ea7d`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including Prisma generation, TypeScript compilation and six tests. The HTTP integration used isolated PGlite and captured mail to verify password login, seven-day sessions, 15-minute JWT expiry, logout and direct revocation. Persistent installations require migration 0003 and the new settings in [backend setup](backend/README.md). Live SMTP was not exercised.
 
-- [ ] **Step 5 — Roles and account access** · `API`
+- [x] **Step 5 — Roles and account access** · `API`
 
   Allow buyer and artist signup. Provision the first admin privately and check current roles on protected routes.
 
   **Acceptance check** — Public admin signup fails. A role change affects the next protected request.
+
+  Completed in `e2da703`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and seven tests. Public admin registration failed and existing cookies and JWTs reflected role changes immediately. The [private first-admin command](backend/README.md#first-administrator) promoted a verified fixture and refused a second run in isolated PGlite. No persistent account was changed.
 
 - [ ] **Step 6 — Email verification** · `API+API`
 
