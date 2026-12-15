@@ -1,3 +1,5 @@
+import { applyLocalSchema } from "../src/db/local-schema.js";
+import { seedDevelopment } from "../src/db/fixtures.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -30,11 +32,33 @@ test("Prisma and the SQL routes share a fresh PostgreSQL database", async (t) =>
     await server.stop();
     await pg.close();
   });
+  await applyLocalSchema(pg);
   await db.check();
-  await db.pool.query("CREATE TABLE connection_probe (id integer primary key)");
-  await db.prisma.$executeRaw`INSERT INTO connection_probe VALUES (1)`;
+
+  const prisma = db.prisma;
+  await seedDevelopment(prisma);
+  const initial = await prisma.artwork.findMany({ orderBy: { id: "asc" } });
+  assert.equal(initial.length, 4);
+  await seedDevelopment(prisma);
   assert.deepEqual(
-    (await db.pool.query("SELECT id FROM connection_probe")).rows,
-    [{ id: 1 }],
+    await prisma.artwork.findMany({ orderBy: { id: "asc" } }),
+    initial,
+  );
+  assert.equal(await prisma.user.count(), 2);
+  assert.equal(await prisma.upload.count(), 4);
+  assert.equal(await prisma.favorite.count(), 1);
+  const favorite = await prisma.favorite.findFirstOrThrow();
+  assert.equal(favorite.artworkId, initial[0].id);
+  const result = await db.pool.query(
+    "SELECT price_cents FROM artworks WHERE id=$1",
+    [favorite.artworkId],
+  );
+  assert.equal(result.rows[0].price_cents, 24000);
+  await assert.rejects(
+    db.pool.query("UPDATE artworks SET artist=$1 WHERE id=$2", [
+      favorite.buyerId,
+      favorite.artworkId,
+    ]),
+    { code: "23503" },
   );
 });

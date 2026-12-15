@@ -25,6 +25,10 @@ Use Node 24 and create an empty PostgreSQL database named arthub. The database a
 
 Back up the database and test restoration first. Only for a pre-Prisma database matching schema.sql, run `npx prisma migrate resolve --applied 0001_prototype` to record the existing tables. Then run `npm run db:migrate`. New databases need both migrations. The upgrade retains the legacy password hashes, IDs and verification timestamps. Existing image URLs remain valid without an upload record.
 
+## Development fixtures
+
+After migrations, point DATABASE_URL at a development database and run `npm run db:seed`. This creates two sample profiles without login credentials, four uploads, four prints and one favorite. Stable UUIDs prevent duplicate records on repeated runs. Existing records are left unchanged. The command refuses to run when NODE_ENV is production.
+
 ## JSON requests
 
 Prefix every route listed below with /api. GET /api/health checks connectivity to PostgreSQL.
