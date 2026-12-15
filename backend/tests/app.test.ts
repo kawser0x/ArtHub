@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { applyLocalSchema } from "../src/db/local-schema.js";
 import { createApp } from "../src/app.js";
 test("account activation and marketplace permissions", async (t) => {
   const db = new PGlite();
-  await db.exec(readFileSync("schema.sql", "utf8"));
+  await applyLocalSchema(db);
   let code = "";
   const server = createApp(
     (sql, args) => db.query(sql, args),

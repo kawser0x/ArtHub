@@ -10,7 +10,8 @@
     "demo": "node dist/src/demo.js",
     "dev": "npm run build && npm run demo",
     "lint": "eslint src tests prisma.config.ts",
-    "db:check": "npm run build && node --env-file-if-exists=.env dist/src/db/check.js"
+    "db:check": "npm run build && node --env-file-if-exists=.env dist/src/db/check.js",
+    "db:migrate": "prisma migrate deploy"
   },
   "keywords": [],
   "author": "",

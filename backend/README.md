@@ -10,16 +10,20 @@ Run `npm ci` and `npm run dev` here for the in-memory PGlite gallery on 127.0.0.
 
 From backend/, run `npm ci`, copy .env.example to .env and set DATABASE_URL to a PostgreSQL connection string including the database name. Run `npm run db:check` to generate the client, compile and execute a read-only SELECT 1 through Prisma. This command requires no SMTP settings. Do not commit .env.
 
-The persistent API creates one pg pool shared by Prisma and existing SQL handlers. Prisma checks connectivity before startup and on GET /api/health. The build generates the client under src/generated/prisma. Domain models and migrations are scheduled for Step 2. The tests use an isolated PGlite instance on a loopback socket and leave persistent data untouched.
+The persistent API creates one pg pool shared by Prisma and existing SQL handlers. Prisma checks connectivity before startup and on GET /api/health. The build generates the client under src/generated/prisma. The schema and ordered SQL migrations live in prisma/. The tests use an isolated PGlite instance on a loopback socket and leave persistent data untouched.
 
 ## Persistent PostgreSQL and SMTP setup
 
-Use Node 24 and create an empty PostgreSQL database named arthub. The database account needs permission to create tables and indexes. Startup applies schema.sql automatically.
+Use Node 24 and create an empty PostgreSQL database named arthub. The database account needs permission to create tables and indexes. Run migrations before starting the API. Startup does not change the schema. The original schema.sql is retained for upgrade tests.
 
 1. Run `npm ci` and `Copy-Item .env.example .env` in PowerShell.
 2. Set DATABASE_URL and configure authenticated SMTP with TLS (465 or STARTTLS on 587) and a valid sender. Set JWT_SECRET to the output of `node -p "require('crypto').randomBytes(32).toString('hex')"`.
-3. Run `npm run build` then `npm start`. Default URL is http://localhost:4000. Use HTTPS in production.
+3. For an empty database run `npm run db:migrate`, then `npm run build` and `npm start`. Default URL is http://localhost:4000. Use HTTPS in production.
 4. Run `npm test` independently for an isolated PGlite integration test with simulated mail.
+
+## Upgrading a prototype database
+
+Back up the database and test restoration first. Only for a pre-Prisma database matching schema.sql, run `npx prisma migrate resolve --applied 0001_prototype` to record the existing tables. Then run `npm run db:migrate`. New databases need both migrations. The upgrade retains the legacy password hashes, IDs and verification timestamps. Existing image URLs remain valid without an upload record.
 
 ## JSON requests
 

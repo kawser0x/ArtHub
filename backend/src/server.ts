@@ -1,12 +1,10 @@
 import { createApp } from "./app.js";
 import { serverEnv } from "./config/env.js";
 import { createDatabase } from "./db/prisma.js";
-import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 const env = serverEnv(process.env);
 const db = createDatabase(env.DATABASE_URL);
 await db.check();
-await db.pool.query(readFileSync("schema.sql", "utf8"));
 const mail = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,

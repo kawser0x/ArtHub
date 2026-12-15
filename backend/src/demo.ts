@@ -1,10 +1,10 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { applyLocalSchema } from "./db/local-schema.js";
 import { randomBytes } from "node:crypto";
 import { createApp } from "./app.js";
 
 const db = new PGlite();
-await db.exec(readFileSync("schema.sql", "utf8"));
+await applyLocalSchema(db);
 const artist = await db.query<{ id: string }>(
   "INSERT INTO users(email,name,role,password_hash) VALUES ('studio@example.invalid','ArtHub Studio','artist','') RETURNING id",
 );

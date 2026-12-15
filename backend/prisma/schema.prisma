@@ -1,7 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -9,4 +9,125 @@ datasource db {
   provider = "postgresql"
 }
 
-// Domain models and migrations belong to Step 2.
+model User {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String     @unique
+  name          String
+  role          String     @default("buyer")
+  image         String?
+  emailVerified Boolean    @default(false) @map("email_verified")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  accounts      Account[]
+  sessions      Session[]
+  uploads       Upload[]
+  // Temporary credentials used by the existing code-based login.
+  passwordHash  String?    @map("password_hash")
+  verifiedAt    DateTime?  @map("verified_at") @db.Timestamptz(6)
+  codeHash      String?    @unique @map("code_hash")
+  expires       DateTime?  @db.Timestamptz(6)
+  artworks      Artwork[]
+  favorites     Favorite[]
+
+  @@map("users")
+}
+
+model Artwork {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  artistId    String     @map("artist") @db.Uuid
+  artist      User       @relation(fields: [artistId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  title       String
+  category    String
+  description String
+  imageUrl    String     @map("image_url")
+  priceCents  Int        @map("price_cents")
+  stock       Int
+  uploadId    String?    @map("upload_id") @db.Uuid
+  upload      Upload?    @relation(fields: [uploadId, artistId], references: [id, ownerId], onDelete: Restrict, onUpdate: NoAction)
+  currency    String     @default("USD")
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  favorites   Favorite[]
+
+  @@index([artistId], map: "artist_idx")
+  @@index([createdAt, id])
+  @@map("artworks")
+}
+
+model Favorite {
+  buyerId   String  @map("buyer") @db.Uuid
+  artworkId String  @map("artwork") @db.Uuid
+  buyer     User    @relation(fields: [buyerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  artwork   Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([buyerId, artworkId])
+  @@index([artworkId])
+  @@map("favorites")
+}
+
+model Account {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  userId                String    @map("user_id") @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Verification {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+enum UploadPurpose {
+  artwork
+  avatar
+}
+
+model Upload {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String        @map("owner_id") @db.Uuid
+  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  purpose   UploadPurpose
+  url       String
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  artworks  Artwork[]
+
+  @@unique([id, ownerId])
+  @@index([ownerId])
+  @@map("uploads")
+}

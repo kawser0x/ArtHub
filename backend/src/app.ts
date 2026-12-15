@@ -99,7 +99,7 @@ WHERE users.verified_at IS NULL AND users.expires<now()+interval '14 minutes' RE
     const salt = randomBytes(16).toString("hex");
     const hash = await derive(data.password, salt);
     const { rows } = await query(
-      `UPDATE users SET verified_at=now(),code_hash=NULL,expires=NULL,name=$2,role=$3,password_hash=$4
+        `UPDATE users SET verified_at=now(),email_verified=true,code_hash=NULL,expires=NULL,name=$2,role=$3,password_hash=$4
 WHERE code_hash=$1 AND expires>now() AND verified_at IS NULL RETURNING id,name,role`,
       [
         digest(data.code),
@@ -121,7 +121,7 @@ WHERE code_hash=$1 AND expires>now() AND verified_at IS NULL RETURNING id,name,r
     const {
       rows: [user],
     } = await query(
-      "SELECT id,password_hash FROM users WHERE email=$1 AND verified_at IS NOT NULL",
+      "SELECT id,password_hash FROM users WHERE email=$1 AND verified_at IS NOT NULL AND password_hash IS NOT NULL",
       [data.email],
     );
     const [salt, hash] = (user?.password_hash as string | undefined)?.split(
