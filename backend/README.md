@@ -6,6 +6,12 @@ ArtHub.pdf describes a buyer, artist and admin marketplace. Its MERN and PHP/MyS
 
 Run `npm ci` and `npm run dev` here for the in-memory PGlite gallery on 127.0.0.1:4000. This mode disables mail. Use `npm run lint` and `npm test` to check the API.
 
+## Prisma connection check
+
+From backend/, run `npm ci`, copy .env.example to .env and set DATABASE_URL to a PostgreSQL connection string including the database name. Run `npm run db:check` to generate the client, compile and execute a read-only SELECT 1 through Prisma. This command requires no SMTP settings. Do not commit .env.
+
+The persistent API creates one pg pool shared by Prisma and existing SQL handlers. Prisma checks connectivity before startup and on GET /api/health. The build generates the client under src/generated/prisma. Domain models and migrations are scheduled for Step 2. The tests use an isolated PGlite instance on a loopback socket and leave persistent data untouched.
+
 ## Persistent PostgreSQL and SMTP setup
 
 Use Node 24 and create an empty PostgreSQL database named arthub. The database account needs permission to create tables and indexes. Startup applies schema.sql automatically.

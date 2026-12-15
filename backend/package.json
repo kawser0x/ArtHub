@@ -4,18 +4,22 @@
   "description": "",
   "main": "dist/src/server.js",
   "scripts": {
-    "test": "npm run build && node --test dist/tests/app.test.js",
-    "build": "tsc",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "build": "prisma generate && tsc",
     "start": "node --env-file-if-exists=.env dist/src/server.js",
     "demo": "node dist/src/demo.js",
     "dev": "npm run build && npm run demo",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests prisma.config.ts",
+    "db:check": "npm run build && node --env-file-if-exists=.env dist/src/db/check.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.3",
@@ -25,6 +29,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
@@ -32,6 +37,7 @@
     "@types/pg": "^8.23.1",
     "eslint": "^9.39.5",
     "prettier": "^3.10.3",
+    "prisma": "^7.10.1",
     "typescript": "5.9",
     "typescript-eslint": "^8.76.0"
   }

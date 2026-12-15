@@ -43,12 +43,15 @@ export function createApp(
   query: Query,
   send: (to: string, code: string) => Promise<void>,
   secret: string,
+  checkDatabase = async () => {
+    await query("SELECT 1");
+  },
 ) {
   const host = express();
   const app = express.Router();
   host.use("/api", app);
   app.get("/health", async (_, res) => {
-    await query("SELECT 1");
+    await checkDatabase();
     res.json({ status: "ok" });
   });
   app.use(express.json({ limit: "32kb" }));

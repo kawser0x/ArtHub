@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 const children = [];
+// Next's production rewrite is fixed at build time. A separate dev server
+// lets us test a fresh API while the user's production preview stays up.
+const isolated = process.argv.includes("--isolated");
+const apiPort = isolated ? 4100 : 4000;
+const webPort = isolated ? 3100 : 3000;
+if (isolated) process.env.API_ORIGIN = "http://127.0.0.1:" + apiPort;
 async function start(folder, args, port, path) {
   const child = spawn(process.execPath, args, {
     cwd: folder,
@@ -24,14 +30,19 @@ async function start(folder, args, port, path) {
   throw Error("Startup failed for " + folder);
 }
 try {
-  await start("backend", ["dist/src/demo.js"], 4000, "/api/health");
+  await start("backend", ["dist/src/demo.js"], apiPort, "/api/health");
   const page = await start(
     "frontend",
-    ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1"],
-    3000,
+    [
+      "node_modules/next/dist/bin/next",
+      ...(isolated ? ["dev", "--webpack"] : ["start"]),
+      "-H",
+      "127.0.0.1",
+    ],
+    webPort,
     "/",
   );
-  const base = "http://127.0.0.1:3000";
+  const base = "http://127.0.0.1:" + webPort;
   assert.match(await page.text(), /ArtHub/);
   assert.deepEqual(await (await fetch(base + "/api/health")).json(), {
     status: "ok",

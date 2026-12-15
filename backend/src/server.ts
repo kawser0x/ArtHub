@@ -1,22 +1,12 @@
 import { createApp } from "./app.js";
-import { Pool } from "pg";
+import { serverEnv } from "./config/env.js";
+import { createDatabase } from "./db/prisma.js";
 import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
-import { z } from "zod";
-const env = z
-  .object({
-    DATABASE_URL: z.string().min(1),
-    JWT_SECRET: z.string().min(32),
-    SMTP_HOST: z.string().min(1),
-    SMTP_PORT: z.coerce.number().default(587),
-    SMTP_USER: z.string().min(1),
-    SMTP_PASS: z.string().min(1),
-    MAIL_FROM: z.string().email(),
-    PORT: z.coerce.number().default(4000),
-  })
-  .parse(process.env);
-const db = new Pool({ connectionString: env.DATABASE_URL });
-await db.query(readFileSync("schema.sql", "utf8"));
+const env = serverEnv(process.env);
+const db = createDatabase(env.DATABASE_URL);
+await db.check();
+await db.pool.query(readFileSync("schema.sql", "utf8"));
 const mail = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,
@@ -24,8 +14,8 @@ const mail = nodemailer.createTransport({
   requireTLS: true,
   auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
 });
-createApp(
-  (sql, args) => db.query(sql, args),
+const server = createApp(
+  (sql, args) => db.pool.query(sql, args),
   async (to, code) => {
     await mail.sendMail({
       from: env.MAIL_FROM,
@@ -37,4 +27,13 @@ createApp(
     });
   },
   env.JWT_SECRET,
+  db.check,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
+
+function shutdown() {
+  server.close(async () => {
+    await db.close();
+  });
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
