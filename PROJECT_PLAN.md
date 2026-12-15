@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 4` to integrate Better Auth.
+**Next action** — Say `do step 5` to implement roles and account access.
 
 ## How to work through the plan
 
@@ -50,11 +50,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `91e613e`. `npm --prefix backend run lint`, `npm --prefix backend test` (build and five tests) and `node scripts/smoke.mjs --isolated` passed. Compared the [OpenAPI contract](backend/docs/openapi.yaml) with Express and confirmed all 15 operations match and 103 references resolve. HTTP tests cover redaction, request IDs, malformed requests, missing routes and database failures.
 
-- [ ] **Step 4 — Better Auth integration** · `API+API`
+- [x] **Step 4 — Better Auth integration** · `API+API`
 
   Mount Better Auth with Prisma and email/password support. Add seven-day sessions, JWT issuance and logout.
 
   **Acceptance check** — An authenticated request succeeds. Expired credentials and a revoked session fail.
+
+  Completed in `9fd8d7a` and `291ea7d`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including Prisma generation, TypeScript compilation and six tests. The HTTP integration used isolated PGlite and captured mail to verify password login, seven-day sessions, 15-minute JWT expiry, logout and direct revocation. Persistent installations require migration 0003 and the new settings in [backend setup](backend/README.md). Live SMTP was not exercised.
 
 - [ ] **Step 5 — Roles and account access** · `API`
 
