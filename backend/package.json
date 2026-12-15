@@ -4,6 +4,7 @@
   "description": "",
   "main": "dist/src/server.js",
   "scripts": {
+    "admin:first": "npm run build && node --env-file-if-exists=.env dist/src/db/provision-admin.js",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "build": "prisma generate && tsc",
     "start": "node --env-file-if-exists=.env dist/src/server.js",

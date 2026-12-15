@@ -1,7 +1,8 @@
 import type { Router } from "express";
 import type { Query, Authorize } from "../../routes.js";
 import { fail } from "../../middleware/errors.js";
-import { resourceId, role, requireJson } from "../../middleware/validate.js";
+import { resourceId, requireJson } from "../../middleware/validate.js";
+import { role } from "../../auth/roles.js";
 export function userRoutes(app: Router, query: Query, authorize: Authorize) {
   app.get("/me", authorize(), (_, res) => {
     res.json(res.locals.user);
@@ -13,7 +14,7 @@ export function userRoutes(app: Router, query: Query, authorize: Authorize) {
     requireJson,
     async (req, res) => {
       const { rows } = await query(
-        "UPDATE users SET role=$1 WHERE id=$2 AND verified_at IS NOT NULL AND id<>$3 RETURNING id,role",
+        "UPDATE users SET role=$1, updated_at=now() WHERE id=$2 AND email_verified=true AND id<>$3 RETURNING id,role",
         [
           role.parse(req.body?.role),
           resourceId.parse(req.params.id),

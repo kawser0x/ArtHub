@@ -4,6 +4,7 @@ import { jwt } from "better-auth/plugins";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Request } from "express";
+import { signupRole } from "./roles.js";
 
 export function createIdentity(
   prisma: PrismaClient,
@@ -19,6 +20,16 @@ export function createIdentity(
     secret: config.secret,
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     advanced: { database: { generateId: "uuid" } },
+    user: {
+      additionalFields: {
+        role: {
+          type: "string",
+          required: false,
+          defaultValue: "buyer",
+          validator: { input: signupRole },
+        },
+      },
+    },
     emailAndPassword: { enabled: true, requireEmailVerification: true },
     emailVerification: {
       sendOnSignUp: true,

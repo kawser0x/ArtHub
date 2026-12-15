@@ -16,6 +16,8 @@ paths:
       responses:
         '200':
           description: Register a Better Auth account and send a verification link
+        '400':
+          description: Invalid registration fields or a role other than buyer or artist
         default:
           description: Better Auth error response
       requestBody:
@@ -818,6 +820,7 @@ components:
           properties:
             name: {type: string}
             password: {type: string, minLength: 8}
+            role: {type: string, enum: [buyer, artist], default: buyer}
     Login:
       type: object
       properties:

@@ -33,13 +33,19 @@ After migrations, point DATABASE_URL at a development database and run `npm run 
 
 Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through the Next.js proxy. Generate BETTER_AUTH_SECRET separately from JWT_SECRET using the random command above. Keep it stable because it protects stored signing keys. Run `npm run db:migrate` before starting the server, including on existing Step 2 installations. Demo mode has no Better Auth or SMTP service.
 
-1. POST /api/auth/sign-up/email with name, email and password. Follow the verification link sent to the registered address.
+1. POST /api/auth/sign-up/email with name, email, password and an optional role of `buyer` (default) or `artist`. Public signup rejects `admin`. Follow the verification link sent to the registered address.
 2. POST /api/auth/sign-in/email with email and password. Retain the HTTP-only session cookie. The default session lasts seven days without rolling refresh.
 3. GET /api/auth/get-session reads the session. GET /api/me accepts the cookie or a bearer JWT. Send the configured Origin for cookie-authenticated writes.
 4. GET /api/auth/token with the cookie returns a 15-minute JWT. GET /api/auth/jwks exposes the public keys. ArtHub checks the issuing session on each request.
 5. POST /api/auth/sign-out with the cookie and an empty JSON object. Both the cookie and JWT lose access immediately.
 
 Better Auth routes handle their own request bodies and error responses. The older registration codes and one-hour tokens below remain separate until account migration. Better Auth logout applies only to its own sessions.
+
+## First administrator
+
+Register and verify a trusted account. From a private terminal in `backend/`, confirm DATABASE_URL points to the intended database, then run `npm run admin:first -- owner@example.org` with that account's address. The command promotes one existing verified user and refuses to run if an administrator already exists. There is no public bootstrap endpoint or default password.
+
+Admins can PATCH `/api/users/{id}/role` with `{"role":"artist"}` to assign buyer, artist or admin access to another verified account. Protected routes read the current role from PostgreSQL on every request. Existing sessions and JWTs immediately reflect the change.
 
 ## Legacy authentication and marketplace requests
 
@@ -53,7 +59,6 @@ Prefix every route listed below with /api. GET /api/health checks connectivity t
 - GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
 - Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"imageUrl":"https://example.org/image.jpg"}. Owners and admins can DELETE /artworks/:id.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
-- Bootstrap the first trusted admin in PostgreSQL with `UPDATE users SET role='admin' WHERE email='replace@example.org' AND verified_at IS NOT NULL;`. Admins PATCH /users/:id/role with {"role":"artist"} for other users.
 
 ## Remaining PDF scope
 

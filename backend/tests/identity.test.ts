@@ -1,4 +1,5 @@
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { provisionFirstAdmin } from "../src/db/first-admin.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
@@ -9,7 +10,7 @@ import { createDatabase } from "../src/db/prisma.js";
 import { createIdentity } from "../src/auth/better-auth.js";
 import { createApp } from "../src/app.js";
 
-test("Better Auth sessions and JWTs expire and are revoked together", async (t) => {
+async function setupIdentity(t: TestContext) {
   const pg = new PGlite();
   await applyLocalSchema(pg);
   const socket = new PGLiteSocketServer({
@@ -52,9 +53,10 @@ test("Better Auth sessions and JWTs expire and are revoked together", async (t) 
     path: string,
     headers: Record<string, string> = {},
     body?: unknown,
+    method = body ? "POST" : "GET",
   ) =>
     fetch(base + "/api" + path, {
-      method: body ? "POST" : "GET",
+      method,
       headers: {
         origin,
         ...headers,
@@ -63,6 +65,11 @@ test("Better Auth sessions and JWTs expire and are revoked together", async (t) 
       body: body ? JSON.stringify(body) : undefined,
       redirect: "manual",
     });
+  return { db, request, base, origin, verificationLink: () => link };
+}
+test("Better Auth sessions and JWTs expire and are revoked together", async (t) => {
+  const { db, request, base, origin, verificationLink } =
+    await setupIdentity(t);
   const login = { email: "step4@example.org", password: "Test-login-123" };
   const signup = await request(
     "/auth/sign-up/email",
@@ -71,7 +78,7 @@ test("Better Auth sessions and JWTs expire and are revoked together", async (t) 
   );
   assert.equal(signup.status, 200);
   assert.equal((await request("/auth/sign-in/email", {}, login)).status, 403);
-  const url = new URL(link);
+  const url = new URL(verificationLink());
   assert.equal(url.origin, origin);
   const verified = await fetch(base + url.pathname + url.search, {
     redirect: "manual",
@@ -135,4 +142,77 @@ test("Better Auth sessions and JWTs expire and are revoked together", async (t) 
   await db.prisma.session.deleteMany();
   assert.equal((await request("/me", third.bearer)).status, 401);
   assert.equal((await request("/me", { cookie: third.cookie })).status, 401);
+});
+
+test("only a verified first admin can bootstrap and role changes apply immediately", async (t) => {
+  const { db, request, base, verificationLink } = await setupIdentity(t);
+  const credentials = { name: "ArtHub Test", password: "Test-login-123" };
+  const signup = (email: string, role?: string) =>
+    request("/auth/sign-up/email", {}, { ...credentials, email, role });
+  assert.equal((await signup("blocked@example.org", "admin")).status, 400);
+  assert.equal(await db.prisma.user.count(), 0);
+  assert.equal(verificationLink(), "");
+  async function account(email: string, role?: string) {
+    assert.equal((await signup(email, role)).status, 200);
+    const user = await db.prisma.user.findUniqueOrThrow({ where: { email } });
+    assert.equal(user.role, role ?? "buyer");
+    if (!role)
+      await assert.rejects(
+        provisionFirstAdmin(db.prisma, email),
+        /verified account/,
+      );
+    const url = new URL(verificationLink());
+    await fetch(base + url.pathname + url.search, { redirect: "manual" });
+    const signed = await request(
+      "/auth/sign-in/email",
+      {},
+      { email, password: credentials.password },
+    );
+    assert.equal(signed.status, 200);
+    const cookie = signed.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const { token } = (await (
+      await request("/auth/token", { cookie })
+    ).json()) as { token: string };
+    return {
+      email,
+      id: user.id,
+      cookie: { cookie },
+      bearer: { authorization: "Bearer " + token },
+    };
+  }
+  const owner = await account("owner@example.org");
+  const artist = await account("artist@example.org", "artist");
+  const path = "/users/" + artist.id + "/role";
+  const change = (role: string) =>
+    request(path, owner.bearer, { role }, "PATCH");
+  assert.equal((await change("buyer")).status, 403);
+  assert.equal((await request("/favorites", artist.cookie)).status, 403);
+  assert.equal(
+    (await provisionFirstAdmin(db.prisma, owner.email)).id,
+    owner.id,
+  );
+  await assert.rejects(
+    provisionFirstAdmin(db.prisma, artist.email),
+    /already exists/,
+  );
+  assert.equal((await change("buyer")).status, 200);
+  assert.equal((await request("/favorites", artist.cookie)).status, 200);
+  assert.equal((await request("/favorites", artist.bearer)).status, 200);
+  assert.equal((await change("artist")).status, 200);
+  assert.equal((await request("/favorites", artist.bearer)).status, 403);
+  assert.equal((await request("/favorites", artist.cookie)).status, 403);
+  assert.equal(
+    (
+      await request(
+        "/users/" + owner.id + "/role",
+        owner.bearer,
+        { role: "buyer" },
+        "PATCH",
+      )
+    ).status,
+    404,
+  );
 });
