@@ -131,3 +131,15 @@ model Upload {
   @@index([ownerId])
   @@map("uploads")
 }
+
+model Jwks {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicKey  String    @map("public_key")
+  privateKey String    @map("private_key")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  alg        String?
+  crv        String?
+
+  @@map("jwks")
+}

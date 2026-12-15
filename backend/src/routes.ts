@@ -4,6 +4,7 @@ import { fail } from "./middleware/errors.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { artworkRoutes } from "./modules/artworks/artworks.routes.js";
 import { userRoutes } from "./modules/users/users.routes.js";
+import type { Identity } from "./auth/better-auth.js";
 
 export type Query = (
   sql: string,
@@ -12,6 +13,7 @@ export type Query = (
 
 export type Authorize = (...roles: string[]) => RequestHandler;
 export type Dependencies = {
+  identity?: Identity;
   query: Query;
   send: (to: string, code: string) => Promise<void>;
   secret: string;
@@ -19,7 +21,7 @@ export type Dependencies = {
 };
 export function apiRouter(deps: Dependencies) {
   const app = Router();
-  const authorize = createAuthorize(deps.query, deps.secret);
+  const authorize = createAuthorize(deps.query, deps.secret, deps.identity);
   app.get("/health", async (_, res) => {
     try {
       await deps.checkDatabase();
