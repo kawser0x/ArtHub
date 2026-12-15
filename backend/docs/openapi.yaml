@@ -3,11 +3,115 @@ info:
   title: ArtHub API
   version: 1.0.0
   description: >-
-    Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Authentication is
+    Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Legacy code authentication is
     limited to 30 requests per IP per 15 minutes, including at most five code requests.
 servers:
   - url: /api
 paths:
+  /auth/sign-up/email:
+    post:
+      summary: Register a Better Auth account and send a verification link
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Register a Better Auth account and send a verification link
+        default:
+          description: Better Auth error response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Signup'
+  /auth/verify-email:
+    get:
+      summary: Verify an email address from the emailed link
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Verify an email address from the emailed link
+        '302':
+          description: Redirect to callback
+        default:
+          description: Better Auth error response
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: callbackURL
+          in: query
+          schema:
+            type: string
+  /auth/sign-in/email:
+    post:
+      summary: Start a seven-day session with verified email and password
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Start a seven-day session with verified email and password
+        default:
+          description: Better Auth error response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /auth/get-session:
+    get:
+      summary: Read the current session or null
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Read the current session or null
+        default:
+          description: Better Auth error response
+      security:
+        - sessionCookie: []
+  /auth/token:
+    get:
+      summary: Issue a 15-minute JWT for the current session
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Issue a 15-minute JWT for the current session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        default:
+          description: Better Auth error response
+      security:
+        - sessionCookie: []
+  /auth/jwks:
+    get:
+      summary: Read public signing keys
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Read public signing keys
+        default:
+          description: Better Auth error response
+  /auth/sign-out:
+    post:
+      summary: Revoke the current session and clear its cookie
+      tags:
+        - Better Auth
+      responses:
+        '200':
+          description: Revoke the current session and clear its cookie
+        default:
+          description: Better Auth error response
+      security:
+        - sessionCookie: []
   /health:
     get:
       summary: Check database connectivity
@@ -180,6 +284,7 @@ paths:
           $ref: '#/components/responses/Error500'
       security:
         - bearerAuth: []
+        - sessionCookie: []
   /artworks:
     get:
       summary: Browse by title and category, newest first
@@ -253,6 +358,7 @@ paths:
               $ref: '#/components/schemas/Listing'
       security:
         - bearerAuth: []
+        - sessionCookie: []
   /artworks/{id}:
     get:
       summary: Read artwork
@@ -326,6 +432,7 @@ paths:
               $ref: '#/components/schemas/Listing'
       security:
         - bearerAuth: []
+        - sessionCookie: []
     delete:
       summary: Delete as owner or admin
       responses:
@@ -355,6 +462,7 @@ paths:
             format: uuid
       security:
         - bearerAuth: []
+        - sessionCookie: []
   /favorites:
     get:
       summary: List buyer favorites
@@ -378,6 +486,7 @@ paths:
           $ref: '#/components/responses/Error500'
       security:
         - bearerAuth: []
+        - sessionCookie: []
   /favorites/{id}:
     put:
       summary: Save a buyer favorite
@@ -408,6 +517,7 @@ paths:
             format: uuid
       security:
         - bearerAuth: []
+        - sessionCookie: []
     delete:
       summary: Remove a buyer favorite
       responses:
@@ -435,6 +545,7 @@ paths:
             format: uuid
       security:
         - bearerAuth: []
+        - sessionCookie: []
   /users/{id}/role:
     patch:
       summary: Change another verified user’s role as admin
@@ -479,8 +590,14 @@ paths:
               $ref: '#/components/schemas/Role'
       security:
         - bearerAuth: []
+        - sessionCookie: []
 components:
   securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: HTTPS deployments use the __Secure- prefix.
     bearerAuth:
       type: http
       scheme: bearer
@@ -693,6 +810,14 @@ components:
         - id
         - name
         - role
+    Signup:
+      allOf:
+        - $ref: '#/components/schemas/Login'
+        - type: object
+          required: [name]
+          properties:
+            name: {type: string}
+            password: {type: string, minLength: 8}
     Login:
       type: object
       properties:

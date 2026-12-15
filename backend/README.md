@@ -29,7 +29,19 @@ Back up the database and test restoration first. Only for a pre-Prisma database 
 
 After migrations, point DATABASE_URL at a development database and run `npm run db:seed`. This creates two sample profiles without login credentials, four uploads, four prints and one favorite. Stable UUIDs prevent duplicate records on repeated runs. Existing records are left unchanged. The command refuses to run when NODE_ENV is production.
 
-## JSON requests
+## Better Auth in persistent mode
+
+Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through the Next.js proxy. Generate BETTER_AUTH_SECRET separately from JWT_SECRET using the random command above. Keep it stable because it protects stored signing keys. Run `npm run db:migrate` before starting the server, including on existing Step 2 installations. Demo mode has no Better Auth or SMTP service.
+
+1. POST /api/auth/sign-up/email with name, email and password. Follow the verification link sent to the registered address.
+2. POST /api/auth/sign-in/email with email and password. Retain the HTTP-only session cookie. The default session lasts seven days without rolling refresh.
+3. GET /api/auth/get-session reads the session. GET /api/me accepts the cookie or a bearer JWT. Send the configured Origin for cookie-authenticated writes.
+4. GET /api/auth/token with the cookie returns a 15-minute JWT. GET /api/auth/jwks exposes the public keys. ArtHub checks the issuing session on each request.
+5. POST /api/auth/sign-out with the cookie and an empty JSON object. Both the cookie and JWT lose access immediately.
+
+Better Auth routes handle their own request bodies and error responses. The older registration codes and one-hour tokens below remain separate until account migration. Better Auth logout applies only to its own sessions.
+
+## Legacy authentication and marketplace requests
 
 The [OpenAPI contract](docs/openapi.yaml) lists the current routes and response shapes. Send JSON bodies with Content-Type application/json. Requests over 32 KiB receive HTTP 413. Each response includes an X-Request-Id header. For errors, read `error.code`, `error.message` and `error.requestId` from the JSON response. Unknown routes return HTTP 404 with code NOT_FOUND.
 
