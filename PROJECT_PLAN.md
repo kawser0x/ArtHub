@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 13` to build image uploads.
+**Next action** — Say `do step 14` to build profile settings.
 
 ## How to work through the plan
 
@@ -132,11 +132,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   **Verified** — Frontend `npm run build`, `npm run lint`, `npm test` (12 passed), `npm run test:nav`, `npm run test:register` and `npm run test:login` passed. Chrome checked all three roles, wrong-role URLs, reloads, cross-tab logout, unverified sign-in and Google cancellation. The backend command `node --test --test-name-pattern="Google" dist/tests/identity.test.js` passed both checks with simulated Google responses. Root `node scripts/smoke.mjs --isolated` passed. The local gallery demo has no sign-in service. Browser authentication tests used Better Auth and a disposable database.
 
-- [ ] **Step 13 — Image uploads** · `API+WEB`
+- [x] **Step 13 — Image uploads** · `API+WEB`
 
   Validate image content and size on Express and upload to imgBB. Build a preview and retry control for avatars and artworks.
 
   **Acceptance check** — Reject unsupported files and another user's upload ID. Retrying a form preserves a valid upload.
+
+  **Completed** — `ec4c8f0` added authenticated multipart uploads, image decoding and imgBB hosting. Artwork writes now require an owned artwork upload ID. `97f192a` added dashboard previews, retry controls and reuse of saved IDs. Static JPEG, PNG and WebP images are limited to 5 MiB and 24 megapixels. Live uploads require `IMGBB_API_KEY` on the persistent backend.
+
+  **Verified** — Backend `npm run lint` and `npm test` (build and 13 tests) passed. Frontend `npm run lint`, `npm test` (14 tests), `npm run build`, `npm run test:uploads` and `npm run test:nav` passed. Tests rejected invalid bytes, oversize files, wrong purposes and foreign upload IDs. Chrome retried a hosting failure and reused the saved ID after a listing validation error. Root `node scripts/smoke.mjs --isolated` passed. Tests simulated imgBB and used a disposable database.
 
 - [ ] **Step 14 — Profile settings** · `API+WEB`
 
