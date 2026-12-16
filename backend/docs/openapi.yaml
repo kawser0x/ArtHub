@@ -243,7 +243,60 @@ paths:
           description: Invalid, used or expired token or invalid password
         default:
           description: Better Auth error
+  /auth/change-password:
+    post:
+      summary: Change the signed-in user's password via Better Auth
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, format: password}
+                newPassword: {type: string, format: password, minLength: 8, maxLength: 128}
+                revokeOtherSessions: {type: boolean}
+      responses:
+        '200': {description: Password updated. Retain the replacement cookie when revoking other sessions.}
+        '429': {description: Too many attempts}
+        default: {description: Better Auth session or credential error}
   /me:
+    patch:
+      summary: Update your name or avatar
+      security:
+        - sessionCookie: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name: {type: string, minLength: 1, maxLength: 120}
+                avatarUploadId: {type: string, format: uuid, nullable: true, description: Owned avatar upload or null to remove}
+      responses:
+        '200':
+          description: Updated profile fields
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, image]
+                properties:
+                  name: {type: string}
+                  image: {type: string, nullable: true}
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
     get:
       summary: Read signed-in profile
       responses:
@@ -749,6 +802,8 @@ components:
     User:
       type: object
       properties:
+        image: {type: string, nullable: true}
+        hasPassword: {type: boolean}
         id:
           type: string
           format: uuid
@@ -865,10 +920,6 @@ components:
           maxLength: 120
         image_url:
           type: string
-        upload_id:
-          type: string
-          nullable: true
-          format: uuid
         price_cents:
           type: integer
           minimum: 1

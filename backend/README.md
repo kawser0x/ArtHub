@@ -75,7 +75,9 @@ The [OpenAPI contract](docs/openapi.yaml) lists the current routes and response 
 
 Prefix every route listed below with /api. GET /api/health checks connectivity to PostgreSQL.
 
-- GET /me returns the current authenticated profile.
+- GET /me returns the current authenticated profile, including `image` and `hasPassword`.
+- PATCH /me accepts `name` (1–120 characters after trimming) and/or `avatarUploadId`. Supply an owned avatar upload UUID to replace the image or null to remove it. Omit the field to keep the current image. The session selects the account.
+- POST /auth/change-password accepts `currentPassword`, `newPassword` (8–128 characters) and `revokeOtherSessions`. The settings page sends true and keeps the refreshed session cookie. Google-only accounts manage passwords with Google.
 - GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
 - Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. The server resolves the image URL from that upload. Owners and admins can DELETE /artworks/:id.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.

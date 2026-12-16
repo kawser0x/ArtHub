@@ -39,6 +39,15 @@ export function createApp(
       identity.handler,
     );
     app.post("/api/auth/reset-password", identity.handler);
+    app.post(
+      "/api/auth/change-password",
+      rateLimit({
+        windowMs: httpConfig.authWindowMs,
+        limit: 10,
+        handler: (_, res) => fail(res, "RATE_LIMITED"),
+      }),
+      identity.handler,
+    );
     app.all(
       /^\/api\/auth\/(sign-up\/email|sign-in\/email|get-session|token|jwks|sign-out)\/?$/,
       identity.handler,

@@ -766,3 +766,116 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
     assert.equal((await result.json()).purpose, "avatar");
   }
 });
+
+test("profile edits are limited to the verified owner and password changes rotate sessions", async (t) => {
+  const { db, request, base, verificationLink } = await setupIdentity(t);
+  const password = "Current-pass1!";
+  async function account(email: string) {
+    assert.equal(
+      (
+        await request(
+          "/auth/sign-up/email",
+          {},
+          { email, password, name: "Original" },
+        )
+      ).status,
+      200,
+    );
+    const link = new URL(verificationLink());
+    await fetch(base + link.pathname + link.search, { redirect: "manual" });
+    return db.prisma.user.findUniqueOrThrow({ where: { email } });
+  }
+  async function login(email: string, secret = password) {
+    const result = await request(
+      "/auth/sign-in/email",
+      {},
+      { email, password: secret },
+    );
+    assert.equal(result.status, 200);
+    return {
+      cookie: result.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    };
+  }
+  const user = await account("owner@example.org");
+  const stranger = await account("other@example.org");
+  const session = await login(user.email);
+  const second = await login(user.email);
+  const other = await login(stranger.email);
+  const avatar = await db.prisma.upload.create({
+    data: {
+      ownerId: user.id,
+      purpose: "avatar",
+      url: "https://i.ibb.co/example/face.png",
+    },
+  });
+  const art = await db.prisma.upload.create({
+    data: {
+      ownerId: user.id,
+      purpose: "artwork",
+      url: "https://i.ibb.co/example/art.png",
+    },
+  });
+  const edit = (headers: Record<string, string>, body: unknown) =>
+    request("/me", headers, body, "PATCH");
+  assert.equal((await edit({}, { name: "Anonymous" })).status, 401);
+  for (const body of [
+    {},
+    { name: " " },
+    { name: "a".repeat(121) },
+    { name: "Changed", id: user.id },
+    { role: "admin" },
+    { image: avatar.url },
+    { email: user.email },
+  ]) {
+    assert.equal((await edit(other, body)).status, 400);
+  }
+  assert.equal(
+    (await edit(other, { name: "Changed", avatarUploadId: avatar.id })).status,
+    404,
+  );
+  assert.equal((await edit(session, { avatarUploadId: art.id })).status, 404);
+  assert.equal(
+    (await edit(session, { name: "  New name  ", avatarUploadId: avatar.id }))
+      .status,
+    200,
+  );
+  assert.equal((await edit(session, { name: "Updated" })).status, 200);
+  const saved = await (await request("/me", session)).json();
+  assert.equal(saved.name, "Updated");
+  assert.equal(saved.image, avatar.url);
+  assert.equal(saved.hasPassword, true);
+  assert.equal((await (await request("/me", other)).json()).name, "Original");
+  assert.equal((await edit(session, { avatarUploadId: null })).status, 200);
+  assert.equal((await (await request("/me", session)).json()).image, null);
+  const change = {
+    currentPassword: password,
+    newPassword: "Replacement-pass1!",
+    revokeOtherSessions: true,
+  };
+  assert.equal(
+    (await request("/auth/change-password", {}, change)).status,
+    401,
+  );
+  assert.equal(
+    (
+      await request("/auth/change-password", session, {
+        ...change,
+        currentPassword: "wrong",
+      })
+    ).status,
+    400,
+  );
+  const changed = await request("/auth/change-password", session, change);
+  assert.equal(changed.status, 200);
+  assert.equal((await request("/me", second)).status, 401);
+  assert.equal(
+    (await request("/auth/sign-in/email", {}, { email: user.email, password }))
+      .status,
+    401,
+  );
+  await login(user.email, change.newPassword);
+  await login(stranger.email);
+});
