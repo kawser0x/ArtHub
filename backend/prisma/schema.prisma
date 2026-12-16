@@ -10,24 +10,26 @@ datasource db {
 }
 
 model User {
-  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email         String     @unique
-  name          String
-  role          String     @default("buyer")
-  image         String?
-  emailVerified Boolean    @default(false) @map("email_verified")
-  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  accounts      Account[]
-  sessions      Session[]
-  uploads       Upload[]
+  id                    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String     @unique
+  name                  String
+  role                  String     @default("buyer")
+  image                 String?
+  emailVerified         Boolean    @default(false) @map("email_verified")
+  verificationDigest    String?    @unique @map("verification_digest")
+  verificationExpiresAt DateTime?  @map("verification_expires_at") @db.Timestamptz(6)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  accounts              Account[]
+  sessions              Session[]
+  uploads               Upload[]
   // Temporary credentials used by the existing code-based login.
-  passwordHash  String?    @map("password_hash")
-  verifiedAt    DateTime?  @map("verified_at") @db.Timestamptz(6)
-  codeHash      String?    @unique @map("code_hash")
-  expires       DateTime?  @db.Timestamptz(6)
-  artworks      Artwork[]
-  favorites     Favorite[]
+  passwordHash          String?    @map("password_hash")
+  verifiedAt            DateTime?  @map("verified_at") @db.Timestamptz(6)
+  codeHash              String?    @unique @map("code_hash")
+  expires               DateTime?  @db.Timestamptz(6)
+  artworks              Artwork[]
+  favorites             Favorite[]
 
   @@map("users")
 }

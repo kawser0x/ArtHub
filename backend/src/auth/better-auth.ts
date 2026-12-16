@@ -5,6 +5,7 @@ import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Request } from "express";
 import { signupRole } from "./roles.js";
+import { linkLifetimeSeconds, verificationLinks } from "./verification.js";
 
 export function createIdentity(
   prisma: PrismaClient,
@@ -14,6 +15,7 @@ export function createIdentity(
     sendLink: (email: string, url: string) => Promise<void>;
   },
 ) {
+  const links = verificationLinks(prisma, config.sendLink);
   const auth = betterAuth({
     appName: "ArtHub",
     baseURL: config.baseURL,
@@ -33,8 +35,9 @@ export function createIdentity(
     emailAndPassword: { enabled: true, requireEmailVerification: true },
     emailVerification: {
       sendOnSignUp: true,
-      sendVerificationEmail: async ({ user, url }) =>
-        config.sendLink(user.email, url),
+      expiresIn: linkLifetimeSeconds,
+      sendVerificationEmail: ({ user, token, url }) =>
+        links.deliver(user, token, url),
     },
     session: {
       expiresIn: 7 * 24 * 60 * 60,
@@ -82,6 +85,6 @@ export function createIdentity(
     });
     return current?.user.id ?? null;
   }
-  return { handler: toNodeHandler(auth), resolve };
+  return { handler: toNodeHandler(auth), resolve, consumeLink: links.consume };
 }
 export type Identity = ReturnType<typeof createIdentity>;

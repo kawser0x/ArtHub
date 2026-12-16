@@ -5,6 +5,10 @@ const failures = {
   INVALID_JSON: [400, "Provide valid JSON."],
   INVALID_INPUT: [400, "Check the request parameters and fields."],
   INVALID_CODE: [400, "Invalid or expired code."],
+  INVALID_LINK: [
+    400,
+    "This verification link is invalid, expired or already used. Request a new link.",
+  ],
   UNAUTHORIZED: [401, "Sign in with valid credentials."],
   FORBIDDEN: [403, "You do not have permission for this action."],
   NOT_FOUND: [404, "Resource not found."],

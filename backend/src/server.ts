@@ -3,6 +3,7 @@ import { serverEnv } from "./config/env.js";
 import { createDatabase } from "./db/prisma.js";
 import nodemailer from "nodemailer";
 import { createIdentity } from "./auth/better-auth.js";
+import { verificationMessage } from "./auth/verification.js";
 const env = serverEnv(process.env);
 const db = createDatabase(env.DATABASE_URL);
 await db.check();
@@ -17,14 +18,7 @@ const identity = createIdentity(db.prisma, {
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   async sendLink(to, url) {
-    await mail.sendMail({
-      from: env.MAIL_FROM,
-      to,
-      subject: "Verify your ArtHub email",
-      text:
-        "Verify your email to sign in to ArtHub. If you did not register, ignore this message.\n\n" +
-        url,
-    });
+    await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));
   },
 });
 const server = createApp(
