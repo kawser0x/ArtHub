@@ -9,6 +9,8 @@ import { applyLocalSchema } from "../src/db/local-schema.js";
 import { createDatabase } from "../src/db/prisma.js";
 import { createIdentity } from "../src/auth/better-auth.js";
 import { createApp } from "../src/app.js";
+import nodemailer from "nodemailer";
+import { verificationMessage } from "../src/auth/verification.js";
 
 async function setupIdentity(t: TestContext) {
   const pg = new PGlite();
@@ -25,11 +27,22 @@ async function setupIdentity(t: TestContext) {
   );
   const origin = "http://localhost:3000";
   let link = "";
+  const mail = nodemailer.createTransport({ jsonTransport: true });
+  const inbox: string[] = [];
+  let rejectMail = false;
   const identity = createIdentity(db.prisma, {
     baseURL: origin,
     secret: randomBytes(32).toString("hex"),
-    sendLink: async (_, url) => {
-      link = url;
+    sendLink: async (email, url) => {
+      if (rejectMail) throw new Error("private SMTP failure details");
+      const result = await mail.sendMail(
+        verificationMessage("no-reply@example.org", email, url),
+      );
+      const message = JSON.parse(result.message.toString());
+      assert.equal(message.to[0].address, email);
+      assert.match(message.text, /15 minutes/);
+      link = message.text.trim().split("\n").at(-1);
+      inbox.push(link);
     },
   });
   const server = createApp(
@@ -65,7 +78,17 @@ async function setupIdentity(t: TestContext) {
       body: body ? JSON.stringify(body) : undefined,
       redirect: "manual",
     });
-  return { db, request, base, origin, verificationLink: () => link };
+  return {
+    db,
+    request,
+    base,
+    origin,
+    verificationLink: () => link,
+    inbox,
+    rejectMail: (value: boolean) => {
+      rejectMail = value;
+    },
+  };
 }
 test("Better Auth sessions and JWTs expire and are revoked together", async (t) => {
   const { db, request, base, origin, verificationLink } =
@@ -215,4 +238,86 @@ test("only a verified first admin can bootstrap and role changes apply immediate
     ).status,
     404,
   );
+});
+
+test("verification links expire, rotate and admit one concurrent click", async (t) => {
+  const { db, request, base, inbox } = await setupIdentity(t);
+  const email = "links@example.org";
+  const login = { email, password: "Example#1234" };
+  const send = () => request("/auth/send-verification-email", {}, { email });
+  const click = (link: string) => {
+    const { pathname, search } = new URL(link);
+    return fetch(base + pathname + search, { redirect: "manual" });
+  };
+  const signup = await request(
+    "/auth/sign-up/email",
+    {},
+    { ...login, name: "Link Test" },
+  );
+  assert.equal(signup.status, 200);
+  assert.equal(inbox.length, 1);
+  const account = await db.prisma.user.findUniqueOrThrow({ where: { email } });
+  assert.match(account.verificationDigest!, /^[a-f0-9]{64}$/);
+  assert(
+    Math.abs(account.verificationExpiresAt!.getTime() - Date.now() - 900000) <
+      10000,
+  );
+  assert.equal((await send()).status, 200);
+  assert.equal(inbox.length, 1);
+  // Advance application time without sleeping through the delivery cooldown.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 61000 });
+  try {
+    assert.equal((await send()).status, 200);
+    assert.equal(inbox.length, 2);
+    assert.equal((await click(inbox[0])).status, 400);
+    t.mock.timers.tick(901000);
+    assert.equal((await click(inbox[1])).status, 400);
+    assert.equal((await request("/auth/sign-in/email", {}, login)).status, 403);
+    assert.equal((await send()).status, 200);
+    assert.equal(inbox.length, 3);
+    const clicks = await Promise.all([click(inbox[2]), click(inbox[2])]);
+    assert.equal(clicks.filter((r) => r.status === 400).length, 1);
+    assert.equal(
+      clicks.filter((r) => r.status === 200 || r.status === 302).length,
+      1,
+    );
+    assert.equal((await click(inbox[2])).status, 400);
+    assert.equal((await request("/auth/sign-in/email", {}, login)).status, 200);
+    const verified = await db.prisma.user.findUniqueOrThrow({
+      where: { email },
+    });
+    assert.equal(verified.emailVerified, true);
+    assert.equal(verified.verificationDigest, null);
+  } finally {
+    t.mock.timers.reset();
+  }
+});
+
+test("failed mail is retryable and resend requests are bounded", async (t) => {
+  const { db, request, inbox, rejectMail } = await setupIdentity(t);
+  const email = "delivery@example.org";
+  const send = () => request("/auth/send-verification-email", {}, { email });
+  await request(
+    "/auth/sign-up/email",
+    {},
+    { email, name: "Test", password: "Test#12345" },
+  );
+  assert.equal(inbox.length, 1);
+  await db.prisma.user.update({
+    where: { email },
+    data: { verificationExpiresAt: new Date(0) },
+  });
+  rejectMail(true);
+  const failure = await send();
+  assert.equal(failure.status, 503);
+  assert.doesNotMatch(await failure.text(), /private SMTP/);
+  const pending = await db.prisma.user.findUniqueOrThrow({ where: { email } });
+  assert.equal(pending.emailVerified, false);
+  assert.equal(pending.verificationDigest, null);
+  rejectMail(false);
+  assert.equal((await send()).status, 200);
+  assert.equal(inbox.length, 2);
+  for (let i = 0; i < 3; i++) assert.equal((await send()).status, 200);
+  assert.equal((await send()).status, 429);
+  assert.equal(inbox.length, 2);
 });

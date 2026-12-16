@@ -41,6 +41,14 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 
 Better Auth routes handle their own request bodies and error responses. The older registration codes and one-hour tokens below remain separate until account migration. Better Auth logout applies only to its own sessions.
 
+## Verification links
+
+Run `npm run db:migrate` to apply migration 0004 before starting the persistent server. Earlier links have no stored digest and need to be reissued. Use the public origin in BETTER_AUTH_URL and configure SMTP in the backend environment.
+
+The signup email contains a single-use link valid for 15 minutes. Only a SHA-256 digest and expiry are stored for this link. Sign-in stays blocked until the email is verified. If the link is missing, expired or already used, POST `/api/auth/send-verification-email` with `{"email":"buyer@example.org"}`. The legacy `/auth/resend` endpoint handles codes separately.
+
+Allow 60 seconds between sends. A new send invalidates the previous link. A 200 response can also mean a send was suppressed, including for unknown addresses. The resend endpoint allows five requests per 15 minutes per IP as seen by Express. Clients behind a shared proxy may share that limit. A 503 on resend means delivery failed and the user can retry. A signup response alone does not guarantee delivery.
+
 ## First administrator
 
 Register and verify a trusted account. From a private terminal in `backend/`, confirm DATABASE_URL points to the intended database, then run `npm run admin:first -- owner@example.org` with that account's address. The command promotes one existing verified user and refuses to run if an administrator already exists. There is no public bootstrap endpoint or default password.

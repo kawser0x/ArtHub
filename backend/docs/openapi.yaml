@@ -26,9 +26,33 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Signup'
+  /auth/send-verification-email:
+    post:
+      summary: Request a fresh Better Auth verification link
+      description: One send per account per minute. Five requests per client IP per 15 minutes.
+      tags: [Better Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Email'
+                - type: object
+                  properties:
+                    callbackURL: {type: string}
+      responses:
+        '200':
+          description: Request accepted. Delivery may be suppressed.
+        '400':
+          description: Invalid request or signed-in account mismatch
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          description: Mail could not be sent. Retry the request.
   /auth/verify-email:
     get:
-      summary: Verify an email address from the emailed link
+      summary: Redeem the latest single-use verification link within 15 minutes
       tags:
         - Better Auth
       responses:
@@ -36,6 +60,12 @@ paths:
           description: Verify an email address from the emailed link
         '302':
           description: Redirect to callback
+        '400':
+          description: INVALID_LINK for expired, replaced, used or unknown tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           description: Better Auth error response
       parameters:
