@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import AppButton from "../../components/ui/AppButton";
-import { signOut } from "../../lib/auth/client";
+import { sessionEvents, signOut } from "../../lib/auth/client";
 
 export default function SignOutButton() {
   const [busy, setBusy] = useState(false);
@@ -15,11 +15,7 @@ export default function SignOutButton() {
       setFailed(true);
       return;
     }
-    if ("BroadcastChannel" in window) {
-      const channel = new BroadcastChannel("arthub.session");
-      channel.postMessage("logout");
-      channel.close();
-    }
+    sessionEvents?.postMessage("logout");
     window.location.replace("/login");
   }
   return (

@@ -14,7 +14,7 @@ import "./uploads.css";
 type Props = {
   purpose: Purpose;
   name?: string;
-  onChange?: (value: Upload | null) => void;
+  onChange?: (value: Upload | null, pending: boolean) => void;
 };
 
 // The parent form can read the hidden ID again after a failed save.
@@ -59,7 +59,7 @@ export default function ImagePicker({
     setBroken(false);
     setError("");
     setSelection({ file, url: URL.createObjectURL(file) });
-    onChange?.(null);
+    onChange?.(null, true);
   }
   function clear() {
     setSelection(null);
@@ -67,7 +67,7 @@ export default function ImagePicker({
     setRetry(false);
     setBroken(false);
     if (!selection) setSaved(null);
-    onChange?.(selection ? saved : null);
+    onChange?.(selection ? saved : null, false);
   }
   async function send() {
     if (!selection || !ready || request.current) return;
@@ -85,7 +85,7 @@ export default function ImagePicker({
       setSaved(result);
       setSelection(null);
       setRetry(false);
-      onChange?.(result);
+      onChange?.(result, false);
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(

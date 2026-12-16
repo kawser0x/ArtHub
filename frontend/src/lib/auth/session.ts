@@ -2,9 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { dashboardFor } from "../../components/layout/navigation";
+import type { Profile } from "../../features/profile/api";
 
 // Only forward Better Auth's signed session to the configured private API.
-async function sessionDashboard() {
+async function sessionProfile() {
   const jar = await cookies();
   const token =
     jar.get("__Secure-better-auth.session_token") ??
@@ -23,21 +24,29 @@ async function sessionDashboard() {
     });
     if (response.status === 401 || response.status === 403) return null;
     if (!response.ok) return "unavailable";
-    return dashboardFor((await response.json()).role);
+    const profile: Profile = await response.json();
+    const dashboard = dashboardFor(profile.role);
+    return dashboard ? { dashboard, profile } : null;
   } catch {
     return "unavailable";
   }
 }
 
 export async function redirectSignedIn() {
-  const dashboard = await sessionDashboard();
-  if (dashboard && dashboard !== "unavailable") redirect(dashboard.href);
+  const session = await sessionProfile();
+  if (session && session !== "unavailable") redirect(session.dashboard.href);
+}
+
+export async function requireProfile() {
+  const session = await sessionProfile();
+  if (!session) redirect("/login");
+  return session === "unavailable" ? null : session;
 }
 
 export async function requireDashboard(path?: string) {
-  const dashboard = await sessionDashboard();
-  if (!dashboard) redirect("/login");
-  if (dashboard === "unavailable") return null;
+  const session = await requireProfile();
+  if (!session) return null;
+  const { dashboard } = session;
   if (path !== dashboard.href) redirect(dashboard.href);
   return dashboard;
 }

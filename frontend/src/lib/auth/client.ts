@@ -1,5 +1,11 @@
 import type { Signup } from "../../features/auth/registration";
 
+// A shared sender and listener prevents the initiating tab from redirecting twice.
+export const sessionEvents =
+  typeof window !== "undefined" && "BroadcastChannel" in window
+    ? new BroadcastChannel("arthub.session")
+    : null;
+
 export async function signUpEmail(signup: Signup): Promise<string | null> {
   try {
     const response = await fetch("/api/auth/sign-up/email", {

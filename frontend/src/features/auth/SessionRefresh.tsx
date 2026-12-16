@@ -1,15 +1,15 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { sessionEvents } from "../../lib/auth/client";
 
 export default function SessionRefresh() {
   const router = useRouter();
   useEffect(() => {
-    const channel =
-      "BroadcastChannel" in window
-        ? new BroadcastChannel("arthub.session")
-        : null;
-    if (channel) channel.onmessage = () => window.location.replace("/login");
+    function logout(event: MessageEvent) {
+      if (event.data === "logout") window.location.replace("/login");
+    }
+    sessionEvents?.addEventListener("message", logout);
     function restore(event: PageTransitionEvent) {
       if (event.persisted) window.location.reload();
     }
@@ -21,7 +21,7 @@ export default function SessionRefresh() {
     return () => {
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("focus", refresh);
-      channel?.close();
+      sessionEvents?.removeEventListener("message", logout);
     };
   }, [router]);
   return null;

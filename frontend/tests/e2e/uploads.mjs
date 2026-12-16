@@ -88,6 +88,7 @@ test("preview, retry, and reuse an owned image after a listing validation error"
   await input.setInputFiles(image);
   await picker.getByRole("button", { name: "Keep previous image" }).click();
   assert.equal(await readId(), uploadId);
+  await page.getByRole("link", { name: "Profile settings" }).click();
   const avatar = page.getByRole("group", { name: "Avatar image" });
   await avatar.locator('input[type="file"]').setInputFiles(image);
   await avatar.getByRole("button", { name: "Upload image" }).click();

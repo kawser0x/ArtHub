@@ -7,6 +7,7 @@
     "start": "next start",
     "lint": "eslint src tests",
     "test:nav": "node tests/e2e/navigation.mjs",
+    "test:profile": "node tests/e2e/profile.mjs",
     "test:uploads": "node tests/e2e/uploads.mjs",
     "test:login": "node tests/e2e/login.mjs",
     "test:register": "node tests/e2e/registration.mjs",

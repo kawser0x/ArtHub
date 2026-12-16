@@ -18,16 +18,16 @@ export default async function DashboardEntry({
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
-      <p>
-        Prepare images for your profile or listings. Uploads are public and do
-        not update your profile or publish a listing.
-      </p>
-      <div className="upload-grid">
-        <ImagePicker purpose="avatar" name="avatarUploadId" />
-        {role === "artist" && <ImagePicker purpose="artwork" />}
-      </div>
+      {role === "artist" && (
+        <div className="upload-grid">
+          <ImagePicker purpose="artwork" />
+        </div>
+      )}
       <div className="flex flex-wrap gap-4">
-        <Link className="ah-button" href="/">
+        <Link className="ah-button" href="/dashboard/profile">
+          Profile settings
+        </Link>
+        <Link className="ah-button" data-tone="secondary" href="/">
           Return home
         </Link>
         <SignOutButton />
