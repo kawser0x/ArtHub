@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 12` to build login and protected navigation.
+**Next action** — Say `do step 13` to build image uploads.
 
 ## How to work through the plan
 
@@ -122,11 +122,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   **Verified** — Frontend `npm run build`, `npm run lint`, `npm test` (9 passed), `npm run test:nav` and `npm run test:register` passed. The registration test starts its own Next.js preview and disposable API using both builds. Chrome followed captured links, reloaded pending and success screens, rejected replay and verified the artist account after expiry and resend. No live mail was sent. Root `node scripts/smoke.mjs --isolated` passed.
 
-- [ ] **Step 12 — Login and protected navigation** · `WEB+WEB`
+- [x] **Step 12 — Login and protected navigation** · `WEB+WEB`
 
   Connect password and Google sign-in. Add session-aware redirects, logout and dashboard guards.
 
   **Acceptance check** — Each role lands on an allowed route. Refresh preserves access and logout blocks private pages.
+
+  **Completed** — `ab96671` added password and Google login, verification recovery and session redirects. `fb7ac5d` added server-side role checks, logout and cross-tab dashboard updates.
+
+  **Verified** — Frontend `npm run build`, `npm run lint`, `npm test` (12 passed), `npm run test:nav`, `npm run test:register` and `npm run test:login` passed. Chrome checked all three roles, wrong-role URLs, reloads, cross-tab logout, unverified sign-in and Google cancellation. The backend command `node --test --test-name-pattern="Google" dist/tests/identity.test.js` passed both checks with simulated Google responses. Root `node scripts/smoke.mjs --isolated` passed. The local gallery demo has no sign-in service. Browser authentication tests used Better Auth and a disposable database.
 
 - [ ] **Step 13 — Image uploads** · `API+WEB`
 
