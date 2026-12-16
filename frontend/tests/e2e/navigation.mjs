@@ -72,12 +72,12 @@ try {
     await page
       .locator('header a[href="/dashboard/' + slug + '"]:visible')
       .click();
-    await page
-      .getByRole("heading", { name: new RegExp(role + " dashboard", "i") })
-      .waitFor();
+    await page.getByRole("heading", { name: "Sign in to ArtHub" }).waitFor();
     await page.unroute("**/api/me");
   }
-  console.log("Public destinations and simulated session roles passed");
+  console.log(
+    "Public links and server rejection of simulated browser roles passed",
+  );
 } finally {
   await browser.close();
 }

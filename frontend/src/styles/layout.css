@@ -25,7 +25,7 @@
 }
 .site-header nav {
   display: flex;
-  gap: 32px;
+  gap: clamp(12px, 2vw, 32px);
   font-weight: 600;
   font-size: 15px;
 }
@@ -119,7 +119,7 @@
 #content {
   min-height: 55vh;
 }
-@media (max-width: 799px) {
+@media (max-width: 899px) {
   .desktop-nav {
     display: none;
   }
@@ -133,4 +133,21 @@
     grid-template-columns: 1fr;
     gap: 18px;
   }
+}
+
+.logout {
+  position: relative;
+}
+.logout [role="alert"] {
+  max-width: 180px;
+  color: var(--ah-danger);
+  font-size: 14px;
+  background: var(--ah-surface);
+  padding: 6px;
+}
+.site-header .logout [role="alert"] {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  width: 180px;
 }

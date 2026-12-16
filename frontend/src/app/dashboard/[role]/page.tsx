@@ -1,26 +1,29 @@
-"use client";
+import SessionUnavailable from "../../../features/auth/SessionUnavailable";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useDashboard } from "../../../components/layout/useDashboard";
-export default function DashboardEntry() {
-  const dashboard = useDashboard();
-  const path = usePathname();
+import { requireDashboard } from "../../../lib/auth/session";
+import SessionRefresh from "../../../features/auth/SessionRefresh";
+import SignOutButton from "../../../features/auth/SignOutButton";
+
+export default async function DashboardEntry({
+  params,
+}: {
+  params: Promise<{ role: string }>;
+}) {
+  const { role } = await params;
+  const dashboard = await requireDashboard("/dashboard/" + role);
+  if (!dashboard) return <SessionUnavailable />;
   return (
     <main className="wrap info">
+      <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
-      {dashboard === undefined ? (
-        <p role="status">Checking your session…</p>
-      ) : dashboard?.href === path ? (
-        <>
-          <h1>{dashboard.label}</h1>
-          <p>Dashboard tools are coming soon.</p>
-        </>
-      ) : (
-        <h1>Dashboard unavailable</h1>
-      )}
-      <Link className="ah-button" href="/">
-        Return home
-      </Link>
+      <h1>{dashboard.label}</h1>
+      <p>Dashboard tools are coming soon.</p>
+      <div className="flex flex-wrap gap-4">
+        <Link className="ah-button" href="/">
+          Return home
+        </Link>
+        <SignOutButton />
+      </div>
     </main>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import SignOutButton from "../../features/auth/SignOutButton";
 import Brand from "./Brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +13,7 @@ export default function SiteHeader() {
   const dashboard = useDashboard();
   const drawer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const desktop = matchMedia("(min-width: 800px)");
+    const desktop = matchMedia("(min-width: 900px)");
     function close() {
       drawer.current?.close();
     }
@@ -44,6 +45,7 @@ export default function SiteHeader() {
           {label}
         </Link>
       ))}
+      {dashboard && <SignOutButton />}
     </nav>
   );
   return (

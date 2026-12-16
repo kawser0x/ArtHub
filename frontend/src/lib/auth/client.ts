@@ -122,3 +122,17 @@ export function googleError(code?: string) {
     return "Use the original sign-in method for this email address.";
   return "Google sign-in failed. Please try again.";
 }
+
+export async function signOut() {
+  try {
+    const response = await fetch("/api/auth/sign-out", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(15000),
+    });
+    return response.ok && (await response.json()).success === true;
+  } catch {
+    return false;
+  }
+}

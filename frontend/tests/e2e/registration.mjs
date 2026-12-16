@@ -1,94 +1,11 @@
-// Requires both builds and Chrome. This test starts its own Next.js preview.
-// Signup requests go only to the disposable test API. No SMTP or persistent data.
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
-import next from "next";
-import { randomBytes } from "node:crypto";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
-import { createApp } from "../../../backend/dist/src/app.js";
-import { applyLocalSchema } from "../../../backend/dist/src/db/local-schema.js";
-import { createDatabase } from "../../../backend/dist/src/db/prisma.js";
-import { createIdentity } from "../../../backend/dist/src/auth/better-auth.js";
-
-const backend = new URL("../../../backend/", import.meta.url);
-const load = createRequire(new URL("package.json", backend));
-const { PGlite } = load("@electric-sql/pglite");
-const { PGLiteSocketServer } = load("@electric-sql/pglite-socket");
-
+import { authPreview } from "./auth-preview.mjs";
 test("buyer and artist signup, verification, reload and expired link recovery", async (t) => {
-  const web = createServer();
-  web.listen(0, "127.0.0.1");
-  await once(web, "listening");
-  const origin = "http://127.0.0.1:" + web.address().port;
-  t.after(() => {
-    web.close();
-    web.closeAllConnections();
-  });
-  const pg = new PGlite();
-  const socket = new PGLiteSocketServer({
-    db: pg,
-    host: "127.0.0.1",
-    port: 0,
-    maxConnections: 8,
-  });
-  const cwd = process.cwd();
-  try {
-    process.chdir(fileURLToPath(backend));
-    await applyLocalSchema(pg);
-  } finally {
-    process.chdir(cwd);
-  }
-  await socket.start();
-  const db = createDatabase(
-    "postgresql://postgres@" + socket.getServerConn() + "/postgres",
-  );
-  const inbox = new Map();
-  const identity = createIdentity(db.prisma, {
-    baseURL: origin,
-    secret: randomBytes(32).toString("hex"),
-    sendLink: async (email, url) => {
-      inbox.set(email, url);
-    },
-    sendReset: async () => assert.fail("Unexpected password reset"),
-  });
-  const server = createApp(
-    (sql, args) => db.pool.query(sql, args),
-    db.check,
-    identity,
-  ).listen(0, "127.0.0.1");
-  t.after(async () => {
-    server.close();
-    await db.close();
-    await socket.stop();
-    await pg.close();
-  });
-  await once(server, "listening");
-  const api = "http://127.0.0.1:" + server.address().port;
-  process.env.API_ORIGIN = api;
-  const preview = next({
-    dev: false,
-    hostname: "127.0.0.1",
-    port: web.address().port,
-  });
-  await preview.prepare();
-  web.on("request", preview.getRequestHandler());
-  t.after(() => preview.close());
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || "chrome",
-  });
-  t.after(() => browser.close());
+  const { browser, origin, db, inbox, api } = await authPreview(t);
   const page = await browser.newPage({ baseURL: origin });
   page.setDefaultTimeout(7000);
-  await page.route("**/api/auth/send-verification-email", async (route) => {
-    const response = await route.fetch({
-      url: api + "/api/auth/send-verification-email",
-    });
-    await route.fulfill({ response });
-  });
   let requests = 0;
   await page.route("**/api/auth/sign-up/email", async (route) => {
     requests++;
@@ -101,8 +18,7 @@ test("buyer and artist signup, verification, reload and expired link recovery", 
     ]);
     if (requests === 1) return route.fulfill({ status: 429, json: {} });
     const response = await route.fetch({
-      url:
-        "http://127.0.0.1:" + server.address().port + "/api/auth/sign-up/email",
+      url: api + "/api/auth/sign-up/email",
     });
     assert.equal(response.status(), 200);
     await route.fulfill({ response });
@@ -162,6 +78,8 @@ test("buyer and artist signup, verification, reload and expired link recovery", 
         where: { email },
         data: { verificationExpiresAt: new Date(0) },
       });
+      // The disposable API issues tokens at second precision. The browser clock only controls the UI.
+      await delay(1000);
       await page.clock.install();
       await page.clock.fastForward(61000);
       await page.goto(link);
@@ -170,7 +88,10 @@ test("buyer and artist signup, verification, reload and expired link recovery", 
         .getByRole("button", { name: "Resend verification email" })
         .click();
       await countdown.waitFor();
-      assert.notEqual(inbox.get(email), link);
+      assert.ok(
+        inbox.get(email) !== link,
+        "Expected a fresh verification link",
+      );
     }
     await page.goto(inbox.get(email));
     const verified = page.getByRole("heading", { name: "Email verified" });
