@@ -1,5 +1,6 @@
 "use client";
-import { Button } from "@heroui/react";
+import AppButton from "./ui/AppButton";
+import FormField from "./ui/FormField";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import Price from "./Price";
@@ -42,10 +43,10 @@ export default function Gallery() {
     <section id="collection" className="wrap">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <h2>Featured artworks</h2>
-        <input
+        <FormField
           type="search"
           placeholder="Search title or artist"
-          aria-label="Search featured artworks"
+          label="Search artworks"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -54,14 +55,14 @@ export default function Gallery() {
       {status === "failed" && (
         <div role="alert">
           The gallery could not load.{" "}
-          <Button
+          <AppButton
             onPress={() => {
               setStatus("loading");
               setAttempt((n) => n + 1);
             }}
           >
             Retry
-          </Button>
+          </AppButton>
         </div>
       )}
       {status === "ready" && !matches.length && (

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 @import "../styles/tokens.css";
+@import "../styles/controls.css";
 
 body {
   font:
@@ -102,13 +103,6 @@ article p {
 }
 h2 {
   font-size: clamp(26px, 3vw, 40px);
-}
-input {
-  padding: 10px 16px;
-  background: var(--ah-surface);
-  border: 1px solid var(--ah-outline);
-  border-radius: 10px;
-  max-width: 100%;
 }
 article {
   border: 1px solid var(--ah-line);

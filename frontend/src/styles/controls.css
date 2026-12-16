@@ -1,0 +1,139 @@
+.ah-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.ah-button:hover {
+  background: var(--ah-hover);
+}
+.ah-button:is(:active, [data-pressed]) {
+  background: var(--ah-pressed);
+}
+.ah-button:is([data-tone="secondary"], [data-tone="google"]) {
+  background: var(--ah-surface);
+  border-color: var(--ah-outline);
+  color: var(--ah-primary);
+}
+.ah-button[data-tone="google"] {
+  color: var(--ah-ink);
+}
+.ah-button[data-tone="quiet"] {
+  background: transparent;
+  color: var(--ah-primary);
+}
+.ah-button:is([data-tone="quiet"], [data-tone="google"]):hover {
+  background: var(--ah-subtle);
+}
+.ah-button[data-tone="secondary"]:hover,
+.ah-button:is(
+    [data-tone="secondary"],
+    [data-tone="google"],
+    [data-tone="quiet"]
+  ):is(:active, [data-pressed]) {
+  background: var(--ah-selected);
+  border-color: var(--ah-primary);
+}
+.ah-button[data-tone="destructive"] {
+  background: var(--ah-danger);
+  color: var(--ah-on-danger);
+}
+.ah-button[data-tone="destructive"]:hover {
+  background: var(--ah-danger-hover);
+}
+.ah-button[data-tone="destructive-quiet"] {
+  background: var(--ah-surface);
+  color: var(--ah-danger);
+}
+.ah-button[data-tone="destructive-quiet"]:hover {
+  background: var(--ah-danger-soft);
+}
+.ah-button:disabled {
+  opacity: 1;
+}
+.ah-button:disabled:not([data-busy="true"]) {
+  background: var(--ah-subtle);
+  color: var(--ah-muted);
+  box-shadow: none;
+}
+.ah-field {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  font-size: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ah-field label {
+  font-weight: 600;
+}
+.ah-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  border: 1px solid var(--ah-outline);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 16px;
+  opacity: 1;
+}
+.ah-input::placeholder,
+.ah-field small {
+  color: var(--ah-muted);
+}
+.ah-input:focus {
+  border-color: var(--ah-primary);
+}
+.ah-input[aria-invalid="true"] {
+  border-color: var(--ah-danger);
+}
+.ah-field [role="alert"] {
+  color: var(--ah-danger);
+}
+.ah-input:focus,
+.ah-button:focus-visible {
+  outline: 3px solid var(--ah-focus);
+  outline-offset: 3px;
+}
+.ah-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ah-confirm {
+  margin: auto;
+  padding: 24px;
+  border-radius: 16px;
+  width: min(92%, 440px);
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+}
+dialog::backdrop {
+  background: rgb(12 27 22 / 48%);
+}
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ah-button {
+    transition: none;
+    transform: none;
+  }
+}
