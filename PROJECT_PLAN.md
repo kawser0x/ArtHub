@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 11` to build the email verification page.
+**Next action** — Say `do step 12` to build login and protected navigation.
 
 ## How to work through the plan
 
@@ -112,11 +112,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   **Verified** — Frontend `npm run lint`, `npm test` (6 passed), `npm run build`, `npm run test:nav` and `npm run test:register` passed. The registration test uses Chrome, a running Next.js preview and the built backend. It checked validation, retry and successful signup at 1280 and 375 px using Better Auth, Prisma and a disposable PGlite database. It captured verification links in memory and confirmed both accounts had the selected role and remained unverified.
 
-- [ ] **Step 11 — Email verification page** · `WEB`
+- [x] **Step 11 — Email verification page** · `WEB`
 
   Build /verify-email with masked address, resend countdown and success or expiry states.
 
   **Acceptance check** — Follow a captured link, reload the page and recover from an expired link.
+
+  **Completed** — `3dbc991` routes registration to /verify-email, masks the address and preserves the 60-second resend countdown on reload. Browser links go through Better Auth once. A 15-minute receipt lets the success screen reload without reusing the token. Expired and reused links offer a replacement.
+
+  **Verified** — Frontend `npm run build`, `npm run lint`, `npm test` (9 passed), `npm run test:nav` and `npm run test:register` passed. The registration test starts its own Next.js preview and disposable API using both builds. Chrome followed captured links, reloaded pending and success screens, rejected replay and verified the artist account after expiry and resend. No live mail was sent. Root `node scripts/smoke.mjs --isolated` passed.
 
 - [ ] **Step 12 — Login and protected navigation** · `WEB+WEB`
 
