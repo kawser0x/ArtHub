@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 14` to build profile settings.
+**Next action** — Say `do step 15` to build the artwork publishing form.
 
 ## How to work through the plan
 
@@ -142,11 +142,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   **Verified** — Backend `npm run lint` and `npm test` (build and 13 tests) passed. Frontend `npm run lint`, `npm test` (14 tests), `npm run build`, `npm run test:uploads` and `npm run test:nav` passed. Tests rejected invalid bytes, oversize files, wrong purposes and foreign upload IDs. Chrome retried a hosting failure and reused the saved ID after a listing validation error. Root `node scripts/smoke.mjs --isolated` passed. Tests simulated imgBB and used a disposable database.
 
-- [ ] **Step 14 — Profile settings** · `API+WEB`
+- [x] **Step 14 — Profile settings** · `API+WEB`
 
   Add profile update endpoints and /dashboard/profile for name, avatar and password changes.
 
   **Acceptance check** — Changes survive refresh. Other users cannot modify the account.
+
+  **Completed** — `234d20f` added authenticated profile updates, owner-checked avatars and Better Auth password changes. `e6e2457` added /dashboard/profile for each role and fixed duplicate logout redirects. Changing a password through settings revokes other sessions.
+
+  **Verified** — Backend `npm run lint` and `npm test` (build and 14 tests) passed. Frontend `npm run lint`, `npm test` (16 tests), `npm run build`, `npm run test:profile`, `npm run test:uploads`, `npm run test:login` and `npm run test:nav` passed. Root `node scripts/smoke.mjs --isolated` passed. Tests covered foreign account and upload rejection, profile reloads, avatar removal, failed-save retries, current-password validation, session rotation and signing in with the new password. Tests used disposable accounts and simulated image hosting.
 
 ## Artwork publishing and discovery
 
