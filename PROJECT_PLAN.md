@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 7` to integrate Google OAuth.
+**Next action** — Say `do step 8` to rehearse account migration.
 
 ## How to work through the plan
 
@@ -74,11 +74,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `aea873d` and `5f728fc`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and nine tests. Captured Nodemailer messages verified single-use links, concurrent clicks, expiry, resend throttling, blocked login and recovery after simulated mail failure. Prisma deploy and diff passed on fresh PGlite. OpenAPI references resolved. Persistent installations need migration 0004 and SMTP settings. No external email was sent.
 
-- [ ] **Step 7 — Google OAuth** · `API`
+- [x] **Step 7 — Google OAuth** · `API`
 
   Configure Google sign-in, trusted callbacks and safe handling of existing identities.
 
   **Acceptance check** — Test verified login, cancellation and duplicate email handling with a test provider.
+
+  Completed in `50b258c`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and 11 tests. Locally signed provider responses covered verified and returning users, cancellation, unverified email, duplicate email and untrusted callback rejection. All 110 OpenAPI references resolved. Live Google sign-in requires [provider credentials and a registered callback](backend/README.md#google-oauth).
 
 - [ ] **Step 8 — Account migration rehearsal** · `API`
 
