@@ -25,7 +25,12 @@ export default function SiteHeader() {
   }, []);
   const items = [
     ...links,
-    dashboard ?? { href: "/register", label: "Create account" },
+    ...(dashboard
+      ? [dashboard]
+      : [
+          { href: "/login", label: "Sign in" },
+          { href: "/register", label: "Create account" },
+        ]),
   ];
   const navigation = (
     <nav aria-label="Main">

@@ -55,3 +55,70 @@ export async function resendVerification(
     };
   }
 }
+
+type LoginResult =
+  { destination: string } | { error: string; unverified?: boolean };
+
+export async function signIn(credentials?: {
+  email: string;
+  password: string;
+}): Promise<LoginResult> {
+  const google = !credentials;
+  try {
+    const response = await fetch(
+      google ? "/api/auth/sign-in/social" : "/api/auth/sign-in/email",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          credentials ?? {
+            provider: "google",
+            callbackURL: "/dashboard",
+            errorCallbackURL: "/login",
+            disableRedirect: true,
+          },
+        ),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+    const body = await response.json().catch(() => null);
+    if (response.ok) {
+      if (!google && body?.user?.id) return { destination: "/dashboard" };
+      if (google && typeof body?.url === "string") {
+        const url = new URL(body.url);
+        if (url.origin === "https://accounts.google.com")
+          return { destination: url.href };
+      }
+    }
+    if (response.status === 404)
+      return {
+        error: google
+          ? "Google sign-in is unavailable on this server."
+          : "Sign-in is unavailable in the gallery demo.",
+      };
+    if (response.status === 429)
+      return { error: "Too many attempts. Please wait before trying again." };
+    if (!google && body?.code === "EMAIL_NOT_VERIFIED")
+      return {
+        error: "Verify your email before signing in.",
+        unverified: true,
+      };
+    if (!google && [400, 401, 403].includes(response.status))
+      return { error: "Check your email and password and try again." };
+    return {
+      error: "Sign-in is unavailable right now. Please try again later.",
+    };
+  } catch {
+    return {
+      error: "Couldn’t connect to the sign-in service. Please try again.",
+    };
+  }
+}
+
+export function googleError(code?: string) {
+  if (!code) return "";
+  if (code === "access_denied") return "Google sign-in was canceled.";
+  if (code === "account_not_linked")
+    return "Use the original sign-in method for this email address.";
+  return "Google sign-in failed. Please try again.";
+}

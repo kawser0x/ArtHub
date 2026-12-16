@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { rememberVerification } from "./verification";
 import { useRef, useState, type FormEvent } from "react";
@@ -129,6 +130,12 @@ export default function RegisterForm() {
           Create account
         </AppButton>
       </form>
+      <p className="auth-switch">
+        Already have an account?{" "}
+        <Link className="auth-link" href="/login">
+          Sign in
+        </Link>
+      </p>
     </>
   );
 }

@@ -70,8 +70,8 @@ export default function VerifyEmailPanel({ initial }: { initial: State }) {
         </div>
         <h1>Email verified</h1>
         <p>Your email address is confirmed. Your ArtHub account is ready.</p>
-        <Link className="ah-button" href="/">
-          Return to gallery
+        <Link className="ah-button" href="/login">
+          Sign in
         </Link>
       </section>
     );
