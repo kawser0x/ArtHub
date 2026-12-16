@@ -1,4 +1,5 @@
 "use client";
+import Brand from "./Brand";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -22,7 +23,10 @@ export default function SiteHeader() {
       window.removeEventListener("popstate", close);
     };
   }, []);
-  const items = dashboard ? [...links, dashboard] : links;
+  const items = [
+    ...links,
+    dashboard ?? { href: "/register", label: "Create account" },
+  ];
   const navigation = (
     <nav aria-label="Main">
       {items.map(({ href, label }) => (
@@ -44,19 +48,7 @@ export default function SiteHeader() {
       </a>
       <header id="top" className="site-header" tabIndex={-1}>
         <div className="wrap flex items-center justify-between">
-          <Link className="brand" href="/">
-            <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true">
-              <path fill="currentColor" d="M1 36V17a16 16 0 0132 0v19z" />
-              <circle cx="18" cy="13" r="5" fill="var(--ah-on-primary)" />
-              <path
-                d="M1 21q16 0 24 15M10 36q7-14 23-16"
-                fill="none"
-                stroke="var(--ah-on-primary)"
-                strokeWidth="2"
-              />
-            </svg>
-            ArtHub
-          </Link>
+          <Brand />
           <div className="desktop-nav">{navigation}</div>
           <div className="mobile-nav">
             <AppButton
