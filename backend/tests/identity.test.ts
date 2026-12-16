@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { imgbb, type ImageHost } from "../src/integrations/imgbb.js";
 import test, { type TestContext } from "node:test";
 import { provisionFirstAdmin } from "../src/db/first-admin.js";
 import assert from "node:assert/strict";
@@ -17,6 +19,7 @@ async function setupIdentity(
   t: TestContext,
   google?: { clientId: string; clientSecret: string },
   restored?: PGlite,
+  host?: ImageHost,
 ) {
   const pg = restored ?? new PGlite();
   if (!restored) await applyLocalSchema(pg);
@@ -59,6 +62,7 @@ async function setupIdentity(
     (sql, args) => db.pool.query(sql, args),
     db.check,
     identity,
+    host,
   ).listen(0, "127.0.0.1");
   t.after(async () => {
     server.close();
@@ -572,7 +576,15 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
     description: "",
     priceCents: 2500,
     stock: 1,
-    imageUrl: "https://example.org/art.jpg",
+    uploadId: (
+      await db.prisma.upload.create({
+        data: {
+          ownerId: oldId,
+          purpose: "artwork",
+          url: "https://i.ibb.co/test/art.jpg",
+        },
+      })
+    ).id,
   };
   const cookie = (r: Response) => ({
     cookie: r.headers
@@ -604,4 +616,153 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
   const url = new URL(verificationLink());
   await fetch(base + url.pathname + url.search, { redirect: "manual" });
   assert.equal((await login(pendingEmail, fresh)).status, 200);
+});
+
+test("image uploads validate bytes and bind artwork writes to owner and purpose", async (t) => {
+  let calls = 0;
+  const host = imgbb("private-key", async (endpoint, init) => {
+    calls++;
+    assert.equal(endpoint, "https://api.imgbb.com/1/upload");
+    const data = init?.body;
+    assert.ok(data instanceof FormData);
+    assert.equal(data.get("key"), "private-key");
+    const image = data.get("image");
+    assert.ok(image instanceof Blob);
+    assert.equal(
+      (await sharp(await image.arrayBuffer()).metadata()).exif,
+      undefined,
+    );
+    if (calls === 1) throw new Error("private-key");
+    return Response.json({
+      success: true,
+      data: {
+        url: "https://i.ibb.co/art/image.png",
+        delete_url: "private-delete",
+      },
+    });
+  });
+  const { base, origin, db, request, verificationLink } = await setupIdentity(
+    t,
+    undefined,
+    undefined,
+    host,
+  );
+  async function login(email: string, role: string) {
+    const password = "Example-123";
+    assert.equal(
+      (
+        await request(
+          "/auth/sign-up/email",
+          {},
+          { name: "Test", email, role, password },
+        )
+      ).status,
+      200,
+    );
+    const url = new URL(verificationLink());
+    await fetch(base + url.pathname + url.search, { redirect: "manual" });
+    const signed = await request(
+      "/auth/sign-in/email",
+      {},
+      { email, password },
+    );
+    return {
+      cookie: signed.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; "),
+    };
+  }
+  const artist = await login("owner@example.org", "artist");
+  const other = await login("other@example.org", "artist");
+  const buyer = await login("collector@example.org", "buyer");
+  const png = await sharp({
+    create: { width: 3, height: 4, channels: 3, background: "green" },
+  })
+    .withMetadata()
+    .png()
+    .toBuffer();
+  function upload(
+    session: Record<string, string>,
+    purpose: string,
+    bytes: Uint8Array = png,
+    type = "image/png",
+  ) {
+    const form = new FormData();
+    form.set("purpose", purpose);
+    form.set("image", new Blob([new Uint8Array(bytes)], { type }), "fake.png");
+    return fetch(base + "/api/uploads", {
+      method: "POST",
+      headers: { ...session, origin },
+      body: form,
+    });
+  }
+  assert.equal((await upload({}, "avatar")).status, 401);
+  assert.equal((await upload(buyer, "artwork")).status, 403);
+  assert.equal((await upload(artist, "unknown")).status, 400);
+  assert.equal(
+    (await upload(artist, "artwork", Buffer.from("<svg/>"))).status,
+    415,
+  );
+  assert.equal(
+    (await upload(artist, "artwork", png, "image/jpeg")).status,
+    415,
+  );
+  assert.equal(
+    (await upload(artist, "artwork", png.subarray(0, 32))).status,
+    415,
+  );
+  assert.equal(
+    (await upload(artist, "artwork", new Uint8Array(5 * 1024 * 1024 + 1)))
+      .status,
+    413,
+  );
+  assert.equal(calls, 0);
+  const failed = await upload(artist, "artwork");
+  assert.equal(failed.status, 502);
+  assert.doesNotMatch(await failed.text(), /private-key/);
+  assert.equal(await db.prisma.upload.count(), 0);
+  const saved = await upload(artist, "artwork");
+  assert.equal(saved.status, 201);
+  const { uploadId, url } = await saved.json();
+  assert.equal(url, "https://i.ibb.co/art/image.png");
+  const avatar = await (await upload(artist, "avatar")).json();
+  const body = {
+    uploadId,
+    title: "Print",
+    priceCents: 1000,
+    category: "Ink",
+    stock: 1,
+    description: "",
+  };
+  assert.equal((await request("/artworks", other, body)).status, 404);
+  assert.equal(
+    (await request("/artworks", artist, { ...body, uploadId: avatar.uploadId }))
+      .status,
+    404,
+  );
+  assert.equal(
+    (await request("/artworks", artist, { ...body, priceCents: -1 })).status,
+    400,
+  );
+  const created = await request("/artworks", artist, body);
+  assert.equal(created.status, 201);
+  const row = await created.json();
+  assert.equal(row.image_url, url);
+  assert.equal(row.upload_id, uploadId);
+  assert.equal(
+    (await request("/artworks/" + row.id, artist, body, "PUT")).status,
+    200,
+  );
+  assert.equal(
+    (await request("/artworks/" + row.id, other, body, "PUT")).status,
+    404,
+  );
+  assert.equal(calls, 3);
+  for (const format of ["jpeg", "webp"] as const) {
+    const converted = await sharp(png).toFormat(format).toBuffer();
+    const result = await upload(buyer, "avatar", converted, "image/" + format);
+    assert.equal(result.status, 201);
+    assert.equal((await result.json()).purpose, "avatar");
+  }
 });

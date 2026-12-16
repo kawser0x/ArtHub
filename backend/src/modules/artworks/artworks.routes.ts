@@ -33,22 +33,20 @@ WHERE title ILIKE '%'||$1||'%' AND ($2::text IS NULL OR category=$2) ORDER BY cr
       a.title,
       a.category,
       a.description,
-      a.imageUrl,
+      a.uploadId,
       a.priceCents,
       a.stock,
     ];
   };
   app.post("/artworks", authorize("artist"), requireJson, async (req, res) => {
-    res
-      .status(201)
-      .json(
-        (
-          await query(
-            "INSERT INTO artworks(title,category,description,image_url,price_cents,stock,artist) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
-            [...values(req.body), res.locals.user.id],
-          )
-        ).rows[0],
-      );
+    const { rows } = await query(
+      `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist)
+       SELECT $1,$2,$3,url,id,$5,$6,owner_id FROM uploads
+       WHERE id=$4 AND owner_id=$7 AND purpose='artwork' RETURNING *`,
+      [...values(req.body), res.locals.user.id],
+    );
+    if (!rows.length) return fail(res, "NOT_FOUND");
+    res.status(201).json(rows[0]);
   });
   app.put(
     "/artworks/:id",
@@ -56,7 +54,10 @@ WHERE title ILIKE '%'||$1||'%' AND ($2::text IS NULL OR category=$2) ORDER BY cr
     requireJson,
     async (req, res) => {
       const { rows } = await query(
-        "UPDATE artworks SET title=$1,category=$2,description=$3,image_url=$4,price_cents=$5,stock=$6 WHERE artist=$7 AND id=$8 RETURNING *",
+        `UPDATE artworks a SET title=$1,category=$2,description=$3,image_url=u.url,
+         upload_id=u.id,price_cents=$5,stock=$6 FROM uploads u
+         WHERE a.artist=$7 AND a.id=$8 AND u.id=$4 AND u.owner_id=a.artist
+         AND u.purpose='artwork' RETURNING a.*`,
         [
           ...values(req.body),
           res.locals.user.id,

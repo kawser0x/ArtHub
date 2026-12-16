@@ -37,6 +37,7 @@ export function serverEnv(source: NodeJS.ProcessEnv) {
         .url({ protocol: /^https?$/ })
         .transform((value) => new URL(value).origin),
       SMTP_HOST: z.string().min(1),
+      IMGBB_API_KEY: z.string().trim().optional(),
       SMTP_PORT: port.default(587),
       SMTP_USER: z.string().min(1),
       SMTP_PASS: z.string().min(1),

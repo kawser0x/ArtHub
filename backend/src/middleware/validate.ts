@@ -13,7 +13,7 @@ export const listing = z.object({
   title: label,
   category: label,
   description: z.string().max(5000),
-  imageUrl: z.string().url().startsWith("https://").max(2048),
+  uploadId: resourceId,
   priceCents: z.number().int().positive().max(2147483647),
   stock: z.number().int().min(0).max(1000000),
 });

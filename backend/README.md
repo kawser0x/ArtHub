@@ -77,9 +77,15 @@ Prefix every route listed below with /api. GET /api/health checks connectivity t
 
 - GET /me returns the current authenticated profile.
 - GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
-- Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"imageUrl":"https://example.org/image.jpg"}. Owners and admins can DELETE /artworks/:id.
+- Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. The server resolves the image URL from that upload. Owners and admins can DELETE /artworks/:id.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
+
+## Image uploads
+
+Set `IMGBB_API_KEY` in backend/.env and restart the persistent API. Keep this key on the server. Without it, uploads return 503 and other features remain available. Images sent to [imgBB](https://api.imgbb.com/) are publicly accessible by URL.
+
+Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` of `avatar` or `artwork`. Only verified artists can upload artwork. All verified roles can upload an avatar. Each user can make 15 requests per minute. Static JPEG, PNG and WebP files are limited to 5 MiB before and after re-encoding and 24 megapixels. The server removes metadata and returns `{uploadId, purpose, url}`. Keep the ID for retries. Artwork writes require an owned artwork upload ID in place of the old imageUrl field.
 
 ## Remaining PDF scope
 
-The frontend lives in ../frontend. Deployment is pending. Image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.
+The frontend lives in ../frontend. Deployment, Stripe checkout, orders, receipts, reviews and dashboard analytics remain pending.

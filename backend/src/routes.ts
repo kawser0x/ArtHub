@@ -3,6 +3,8 @@ import { createAuthorize } from "./middleware/authorize.js";
 import { fail } from "./middleware/errors.js";
 import { artworkRoutes } from "./modules/artworks/artworks.routes.js";
 import { userRoutes } from "./modules/users/users.routes.js";
+import { uploadRoutes } from "./modules/uploads/uploads.routes.js";
+import type { ImageHost } from "./integrations/imgbb.js";
 import type { Identity } from "./auth/better-auth.js";
 import type { Role } from "./auth/roles.js";
 
@@ -13,6 +15,7 @@ export type Query = (
 
 export type Authorize = (...roles: Role[]) => RequestHandler;
 export type Dependencies = {
+  imageHost?: ImageHost;
   identity?: Identity;
   query: Query;
   checkDatabase: () => Promise<void>;
@@ -29,6 +32,7 @@ export function apiRouter(deps: Dependencies) {
     res.json({ status: "ok" });
   });
   artworkRoutes(app, deps.query, authorize);
+  uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);
   return app;
 }

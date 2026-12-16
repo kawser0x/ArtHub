@@ -4,6 +4,14 @@ import { ZodError } from "zod";
 const failures = {
   INVALID_JSON: [400, "Provide valid JSON."],
   INVALID_INPUT: [400, "Check the request parameters and fields."],
+  MULTIPART_REQUIRED: [415, "Send a multipart image and purpose."],
+  INVALID_IMAGE: [
+    415,
+    "Choose a valid static JPEG, PNG or WebP up to 24 megapixels.",
+  ],
+  IMAGE_TOO_LARGE: [413, "Images must be at most 5 MiB."],
+  UPLOAD_UNAVAILABLE: [503, "Image hosting is not configured."],
+  UPLOAD_FAILED: [502, "Image hosting failed. Please retry."],
   INVALID_LINK: [
     400,
     "This verification link is invalid, expired or already used. Request a new link.",

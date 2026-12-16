@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { imgbb } from "./integrations/imgbb.js";
 import { serverEnv } from "./config/env.js";
 import { createDatabase } from "./db/prisma.js";
 import nodemailer from "nodemailer";
@@ -36,6 +37,7 @@ const server = createApp(
   (sql, args) => db.pool.query(sql, args),
   db.check,
   identity,
+  env.IMGBB_API_KEY ? imgbb(env.IMGBB_API_KEY) : undefined,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {

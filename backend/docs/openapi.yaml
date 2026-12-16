@@ -267,6 +267,45 @@ paths:
       security:
         - bearerAuth: []
         - sessionCookie: []
+  /uploads:
+    post:
+      summary: Upload an avatar or artist-owned artwork image
+      description: Static JPEG, PNG or WebP up to 5 MiB and 24 megapixels. Limited to 15 requests per user per minute.
+      security:
+        - bearerAuth: []
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, purpose]
+              properties:
+                image: {type: string, format: binary}
+                purpose: {type: string, enum: [avatar, artwork]}
+      responses:
+        '201':
+          description: Image hosted and ownership recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uploadId, purpose, url]
+                properties:
+                  uploadId: {type: string, format: uuid}
+                  purpose: {type: string, enum: [avatar, artwork]}
+                  url: {type: string, format: uri}
+        '413': {description: Image exceeds size limit}
+        '415': {description: Invalid image or multipart content type}
+        '429': {description: Upload rate limit reached}
+        '502': {description: Image host failed}
+        '503': {description: Image host not configured}
+        default:
+          description: Invalid request, authentication or permission error
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
   /artworks:
     get:
       summary: Browse by title and category, newest first
@@ -307,6 +346,8 @@ paths:
     post:
       summary: Publish as an artist
       responses:
+        '404':
+          description: No owned artwork upload matches this ID
         '201':
           description: Publish as an artist
           headers:
@@ -783,11 +824,10 @@ components:
         description:
           type: string
           maxLength: 5000
-        imageUrl:
+        uploadId:
           type: string
-          format: uri
-          pattern: ^https://
-          maxLength: 2048
+          format: uuid
+          description: Artwork upload owned by the authenticated artist
         priceCents:
           type: integer
           minimum: 1
@@ -800,7 +840,7 @@ components:
         - title
         - category
         - description
-        - imageUrl
+        - uploadId
         - priceCents
         - stock
     Artwork:
@@ -825,6 +865,10 @@ components:
           maxLength: 120
         image_url:
           type: string
+        upload_id:
+          type: string
+          nullable: true
+          format: uuid
         price_cents:
           type: integer
           minimum: 1

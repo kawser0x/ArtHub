@@ -1,4 +1,5 @@
 import express from "express";
+import type { ImageHost } from "./integrations/imgbb.js";
 import { randomUUID } from "node:crypto";
 import { httpConfig } from "./config/http.js";
 import { errors, fail, notFound } from "./middleware/errors.js";
@@ -12,6 +13,7 @@ export function createApp(
     await query("SELECT 1");
   },
   identity?: Identity,
+  imageHost?: ImageHost,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -45,7 +47,7 @@ export function createApp(
   app.use(
     "/api",
     express.json({ limit: httpConfig.bodyLimit, strict: false }),
-    apiRouter({ query, checkDatabase, identity }),
+    apiRouter({ query, checkDatabase, identity, imageHost }),
   );
   app.use(notFound);
   app.use(errors);
