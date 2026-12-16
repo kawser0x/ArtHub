@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 9` to build shared UI and public navigation.
+**Next action** — Say `do step 10` to build the registration page.
 
 ## How to work through the plan
 
@@ -92,11 +92,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
 ## Accounts and shared UI
 
-- [ ] **Step 9 — Shared UI and public layout** · `WEB+WEB`
+- [x] **Step 9 — Shared UI and public layout** · `WEB+WEB`
 
   Apply theme.md to reusable HeroUI controls. Add the header, mobile menu, footer, active links and role-aware navigation.
 
   **Acceptance check** — Keyboard navigation works across phone and desktop layouts. Header and footer links resolve.
+
+  **Completed** — `be679c6` added themed HeroUI controls and gallery search. `9f9ea3d` added the public layout, active links, mobile drawer and role-aware dashboard destinations. Browse reuses the gallery. Dashboard pages are placeholders pending later steps. Contact points to the project's GitHub repository.
+
+  **Verified** — In frontend, `npm run lint`, `npm test` (3 passed), `npm run build` and `npm run test:nav` passed. Chrome tested keyboard navigation at 1280 and 390 px, Escape, focus restoration, public links and simulated buyer, artist and admin sessions against the running preview. The GitHub link returned HTTP 200. From the root, `node scripts/smoke.mjs --isolated` passed with all four artwork assets.
 
 - [ ] **Step 10 — Registration page** · `WEB`
 
