@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 8` to rehearse account migration.
+**Next action** — Say `do step 9` to build shared UI and public navigation.
 
 ## How to work through the plan
 
@@ -82,11 +82,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `50b258c`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and 11 tests. Locally signed provider responses covered verified and returning users, cancellation, unverified email, duplicate email and untrusted callback rejection. All 110 OpenAPI references resolved. Live Google sign-in requires [provider credentials and a registered callback](backend/README.md#google-oauth).
 
-- [ ] **Step 8 — Account migration rehearsal** · `API`
+- [x] **Step 8 — Account migration rehearsal** · `API`
 
   Back up any persistent database before migration. Preserve IDs and verification state, require password resets where necessary and invalidate legacy tokens.
 
   **Acceptance check** — Rehearse restore and compare sample accounts. Retire legacy auth from the active API after parity tests pass.
+
+  Completed in `6c0e79f`. Backend lint, build and all 12 tests passed, including the snapshot restore and login parity test available through `npm run test:cutover` in backend/. The rehearsal preserved IDs, verification, artwork and favorites, required legacy resets and rejected old tokens. Prisma deploy and diff passed on fresh PGlite, as did `node scripts/smoke.mjs --isolated`. No persistent database was configured. Follow the [backup and restore runbook](backend/docs/account-migration.md) before applying 0005 to existing data.
 
 ## Accounts and shared UI
 
