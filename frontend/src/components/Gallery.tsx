@@ -13,7 +13,7 @@ type Artwork = {
   price_cents: number;
   description: string;
 };
-export default function Gallery() {
+export default function Gallery({ browse = false }: { browse?: boolean }) {
   const [items, setItems] = useState<Artwork[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
     "loading",
@@ -42,7 +42,7 @@ export default function Gallery() {
   return (
     <section id="collection" className="wrap">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <h2>Featured artworks</h2>
+        {browse ? <h1>Browse artworks</h1> : <h2>Featured artworks</h2>}
         <FormField
           type="search"
           placeholder="Search title or artist"

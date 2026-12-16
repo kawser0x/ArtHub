@@ -2,6 +2,7 @@
 @import "@heroui/styles";
 @import "../styles/tokens.css";
 @import "../styles/controls.css";
+@import "../styles/layout.css";
 
 body {
   font:
@@ -13,10 +14,6 @@ body {
   width: min(1280px, 92%);
   margin: auto;
 }
-header {
-  height: 80px;
-  border-bottom: 1px solid var(--ah-line);
-}
 .brand,
 h1,
 h2 {
@@ -26,14 +23,6 @@ h2 {
 .brand {
   font-size: 28px;
   color: var(--ah-primary);
-}
-nav {
-  font-size: 14px;
-  font-weight: 600;
-}
-nav a:hover,
-footer a:hover {
-  text-decoration: underline;
 }
 .hero {
   display: grid;
@@ -65,18 +54,8 @@ em {
   font-size: 18px;
 }
 .cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 28px;
-  padding: 13px 22px;
-  border-radius: 10px;
+  min-height: 48px;
   margin-top: 30px;
-  background: var(--ah-primary);
-  color: var(--ah-on-primary);
-  font-weight: 600;
-}
-.cta:hover {
-  background: var(--ah-hover);
 }
 figure {
   background: var(--ah-surface);
@@ -125,21 +104,13 @@ article p {
   font-size: 14px;
   margin-bottom: 8px;
 }
-footer {
-  background: var(--ah-primary);
-  color: var(--ah-on-primary);
-  padding: 36px 0;
-}
 @media (max-width: 700px) {
   .hero {
     grid-template-columns: 1fr;
     gap: 32px;
     padding-block: 40px;
   }
-  nav {
-    font-size: 12px;
-    gap: 12px;
-  }
+
   .brand {
     font-size: 22px;
   }

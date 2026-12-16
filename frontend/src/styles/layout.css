@@ -1,0 +1,136 @@
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  transform: translateY(-160%);
+  padding: 10px;
+  background: var(--ah-surface);
+}
+.skip:focus {
+  transform: none;
+}
+.site-header {
+  background: var(--ah-surface);
+  border-bottom: 1px solid var(--ah-line);
+}
+.site-header > .wrap {
+  min-height: 78px;
+}
+.brand {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  letter-spacing: -0.035em;
+}
+.site-header nav {
+  display: flex;
+  gap: 32px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.site-header nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+}
+.site-header nav a:hover,
+.site-header nav a[aria-current] {
+  color: var(--ah-primary);
+  border-color: currentColor;
+}
+.mobile-nav {
+  display: none;
+}
+.drawer {
+  background: var(--ah-surface);
+  color: var(--ah-ink);
+  width: min(360px, 92vw);
+  max-height: none;
+  height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 20px;
+}
+.drawer nav {
+  flex-direction: column;
+  gap: 8px;
+}
+.drawer nav a {
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.drawer nav a[aria-current] {
+  background: var(--ah-selected);
+  justify-content: space-between;
+}
+.drawer nav a[aria-current]::after {
+  content: "✓";
+}
+.site-footer {
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+  padding: 44px 0 18px;
+  font-size: 14px;
+  --ah-focus: var(--ah-on-primary);
+}
+.site-footer .brand,
+.site-footer small {
+  color: inherit;
+}
+.footer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+.site-footer a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.site-footer a:hover {
+  text-decoration-thickness: 2px;
+}
+.site-footer nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: start;
+  column-gap: 12px;
+}
+.copyright {
+  border-top: 1px solid currentColor;
+  margin-top: 30px;
+  padding-top: 12px;
+  align-items: center;
+}
+.wrap.info {
+  max-width: 760px;
+  padding-block: clamp(48px, 8vw, 112px);
+  min-height: 60vh;
+}
+.info > p:not(.eyebrow) {
+  font-size: 18px;
+  color: var(--ah-muted);
+  margin-bottom: 24px;
+}
+#content {
+  min-height: 55vh;
+}
+@media (max-width: 799px) {
+  .desktop-nav {
+    display: none;
+  }
+  .mobile-nav {
+    display: block;
+  }
+  .site-header > .wrap {
+    min-height: 68px;
+  }
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
