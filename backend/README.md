@@ -1,6 +1,6 @@
 # ArtHub API
 
-ArtHub.pdf describes a buyer, artist and admin marketplace. Its MERN and PHP/MySQL sections conflict. This implementation uses strict TypeScript, Express and PostgreSQL (pg). Zod validates inputs, Nodemailer sends codes, jsonwebtoken signs sessions and express-rate-limit limits authentication attempts per IP per process.
+ArtHub.pdf describes a buyer, artist and admin marketplace. Its MERN and PHP/MySQL sections conflict. This implementation uses strict TypeScript, Express and PostgreSQL (pg). Zod validates inputs, Nodemailer sends mail, Better Auth manages sessions and express-rate-limit limits authentication attempts per IP per process.
 
 ## Local demo
 
@@ -17,13 +17,17 @@ The persistent API creates one pg pool shared by Prisma and existing SQL handler
 Use Node 24 and create an empty PostgreSQL database named arthub. The database account needs permission to create tables and indexes. Run migrations before starting the API. Startup does not change the schema. The original schema.sql is retained for upgrade tests.
 
 1. Run `npm ci` and `Copy-Item .env.example .env` in PowerShell.
-2. Set DATABASE_URL and configure authenticated SMTP with TLS (465 or STARTTLS on 587) and a valid sender. Set JWT_SECRET to the output of `node -p "require('crypto').randomBytes(32).toString('hex')"`.
+2. Set DATABASE_URL and configure authenticated SMTP with TLS (465 or STARTTLS on 587) and a valid sender. Set BETTER_AUTH_SECRET to the output of `node -p "require('crypto').randomBytes(32).toString('hex')"`.
 3. For an empty database run `npm run db:migrate`, then `npm run build` and `npm start`. Default URL is http://localhost:4000. Use HTTPS in production.
 4. Run `npm test` independently for an isolated PGlite integration test with simulated mail.
 
 ## Upgrading a prototype database
 
-Back up the database and test restoration first. Only for a pre-Prisma database matching schema.sql, run `npx prisma migrate resolve --applied 0001_prototype` to record the existing tables. Then run `npm run db:migrate`. New databases need both migrations. The upgrade retains the legacy password hashes, IDs and verification timestamps. Existing image URLs remain valid without an upload record.
+Follow the [account migration runbook](docs/account-migration.md) before upgrading a persistent installation. Migration 0005 removes the legacy password and code columns. Run `npm run test:cutover` to rehearse a backup, restore and migration in memory without touching DATABASE_URL.
+
+## Account recovery
+
+POST `/api/auth/request-password-reset` with `{"email":"artist@example.org"}`. Use the emailed one-time code within 15 minutes by posting `{"token":"<code>","newPassword":"<new password>"}` to `/api/auth/reset-password`. A successful reset revokes existing sessions. Sign in through Better Auth with the replacement password. Pending accounts must still verify their email. Existing Better Auth users keep their credentials. Google-only accounts continue using Google.
 
 ## Development fixtures
 
@@ -31,7 +35,7 @@ After migrations, point DATABASE_URL at a development database and run `npm run 
 
 ## Better Auth in persistent mode
 
-Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through the Next.js proxy. Generate BETTER_AUTH_SECRET separately from JWT_SECRET using the random command above. Keep it stable because it protects stored signing keys. Run `npm run db:migrate` before starting the server, including on existing Step 2 installations. Demo mode has no Better Auth or SMTP service.
+Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through the Next.js proxy. Use the BETTER_AUTH_SECRET generated above. Keep it stable because it protects stored signing keys. Run `npm run db:migrate` before starting the server, including on existing Step 2 installations. Demo mode has no Better Auth or SMTP service.
 
 1. POST /api/auth/sign-up/email with name, email, password and an optional role of `buyer` (default) or `artist`. Public signup rejects `admin`. Follow the verification link sent to the registered address.
 2. POST /api/auth/sign-in/email with email and password. Retain the HTTP-only session cookie. The default session lasts seven days without rolling refresh.
@@ -39,7 +43,7 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 4. GET /api/auth/token with the cookie returns a 15-minute JWT. GET /api/auth/jwks exposes the public keys. ArtHub checks the issuing session on each request.
 5. POST /api/auth/sign-out with the cookie and an empty JSON object. Both the cookie and JWT lose access immediately.
 
-Better Auth routes handle their own request bodies and error responses. The older registration codes and one-hour tokens below remain separate until account migration. Better Auth logout applies only to its own sessions.
+Better Auth routes handle their own request bodies and error responses. Legacy codes and one-hour JWTs are no longer accepted.
 
 ## Google OAuth
 
@@ -55,7 +59,7 @@ Only verified Google email addresses can sign in. New users start as buyers. Ret
 
 Run `npm run db:migrate` to apply migration 0004 before starting the persistent server. Earlier links have no stored digest and need to be reissued. Use the public origin in BETTER_AUTH_URL and configure SMTP in the backend environment.
 
-The signup email contains a single-use link valid for 15 minutes. Only a SHA-256 digest and expiry are stored for this link. Sign-in stays blocked until the email is verified. If the link is missing, expired or already used, POST `/api/auth/send-verification-email` with `{"email":"buyer@example.org"}`. The legacy `/auth/resend` endpoint handles codes separately.
+The signup email contains a single-use link valid for 15 minutes. Only a SHA-256 digest and expiry are stored for this link. Sign-in stays blocked until the email is verified. If the link is missing, expired or already used, POST `/api/auth/send-verification-email` with `{"email":"buyer@example.org"}`. The resend and password reset request routes share the same IP limit.
 
 Allow 60 seconds between sends. A new send invalidates the previous link. A 200 response can also mean a send was suppressed, including for unknown addresses. The resend endpoint allows five requests per 15 minutes per IP as seen by Express. Clients behind a shared proxy may share that limit. A 503 on resend means delivery failed and the user can retry. A signup response alone does not guarantee delivery.
 
@@ -65,19 +69,17 @@ Register and verify a trusted account. From a private terminal in `backend/`, co
 
 Admins can PATCH `/api/users/{id}/role` with `{"role":"artist"}` to assign buyer, artist or admin access to another verified account. Protected routes read the current role from PostgreSQL on every request. Existing sessions and JWTs immediately reflect the change.
 
-## Legacy authentication and marketplace requests
+## Marketplace requests
 
 The [OpenAPI contract](docs/openapi.yaml) lists the current routes and response shapes. Send JSON bodies with Content-Type application/json. Requests over 32 KiB receive HTTP 413. Each response includes an X-Request-Id header. For errors, read `error.code`, `error.message` and `error.requestId` from the JSON response. Unknown routes return HTTP 404 with code NOT_FOUND.
 
 Prefix every route listed below with /api. GET /api/health checks connectivity to PostgreSQL.
 
-- POST /auth/register or /auth/resend with {"email":"artist@example.org"}. Codes expire after 15 minutes. Wait 60 seconds before resending. A new code replaces the previous one.
-- POST /auth/verify with {"code":"paste emailed code","name":"Sam","role":"artist","password":"Example!123"}. Choose buyer or artist. Use at least eight characters including uppercase, lowercase and a symbol. The account password is set during verification.
-- POST /auth/login with email and password. Use the returned token as `Authorization: Bearer <token>` for one hour. GET /me returns the current account.
+- GET /me returns the current authenticated profile.
 - GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
 - Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"imageUrl":"https://example.org/image.jpg"}. Owners and admins can DELETE /artworks/:id.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
 
 ## Remaining PDF scope
 
-The frontend lives in ../frontend. Deployment is pending. Google OAuth, image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.
+The frontend lives in ../frontend. Deployment is pending. Image hosting, Stripe checkout, orders, receipts, reviews and dashboard analytics remain unimplemented. Listings accept hosted HTTPS image URLs.

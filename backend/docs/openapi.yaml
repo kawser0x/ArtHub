@@ -3,8 +3,7 @@ info:
   title: ArtHub API
   version: 1.0.0
   description: >-
-    Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Legacy code authentication is
-    limited to 30 requests per IP per 15 minutes, including at most five code requests.
+    Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Verification resends and reset requests share a five-request limit per IP per 15 minutes.
 servers:
   - url: /api
 paths:
@@ -206,136 +205,44 @@ paths:
           $ref: '#/components/responses/Error500'
         '503':
           $ref: '#/components/responses/Error503'
-  /auth/register:
+  /auth/request-password-reset:
     post:
-      summary: Request a verification code valid for 15 minutes
-      responses:
-        '202':
-          description: Request a verification code valid for 15 minutes
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Receipt'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '413':
-          $ref: '#/components/responses/Error413'
-        '415':
-          $ref: '#/components/responses/Error415'
-        '429':
-          $ref: '#/components/responses/Error429'
-        '500':
-          $ref: '#/components/responses/Error500'
-        '503':
-          $ref: '#/components/responses/Error503'
+      summary: Request a one-time password reset code by email
+      tags: [Better Auth]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/Email'
-  /auth/resend:
-    post:
-      summary: Request a verification code valid for 15 minutes
-      responses:
-        '202':
-          description: Request a verification code valid for 15 minutes
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Receipt'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '413':
-          $ref: '#/components/responses/Error413'
-        '415':
-          $ref: '#/components/responses/Error415'
-        '429':
-          $ref: '#/components/responses/Error429'
-        '500':
-          $ref: '#/components/responses/Error500'
-        '503':
-          $ref: '#/components/responses/Error503'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Email'
-  /auth/verify:
-    post:
-      summary: Verify code and create credentials
-      responses:
-        '201':
-          description: Verify code and create credentials
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Verified'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '413':
-          $ref: '#/components/responses/Error413'
-        '415':
-          $ref: '#/components/responses/Error415'
-        '429':
-          $ref: '#/components/responses/Error429'
-        '500':
-          $ref: '#/components/responses/Error500'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Verify'
-  /auth/login:
-    post:
-      summary: Issue a one-hour bearer token
       responses:
         '200':
-          description: Issue a one-hour bearer token
-          headers:
-            X-Request-Id:
-              schema:
-                type: string
-                format: uuid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Token'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '413':
-          $ref: '#/components/responses/Error413'
-        '415':
-          $ref: '#/components/responses/Error415'
+          description: Request accepted. Only credential accounts receive a code.
         '429':
           $ref: '#/components/responses/Error429'
-        '500':
-          $ref: '#/components/responses/Error500'
+        default:
+          description: Better Auth error
+  /auth/reset-password:
+    post:
+      summary: Set a password with the emailed code and revoke active sessions
+      tags: [Better Auth]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Login'
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: {type: string}
+                newPassword: {type: string, format: password, minLength: 8, maxLength: 128}
+      responses:
+        '200':
+          description: Password changed. Email verification is still required.
+        '400':
+          description: Invalid, used or expired token or invalid password
+        default:
+          description: Better Auth error
   /me:
     get:
       summary: Read signed-in profile
@@ -679,7 +586,7 @@ components:
       bearerFormat: JWT
   responses:
     Error400:
-      description: INVALID_INPUT, INVALID_JSON or INVALID_CODE
+      description: INVALID_INPUT or INVALID_JSON
       headers:
         X-Request-Id:
           schema:
@@ -778,7 +685,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Error503:
-      description: DATABASE_UNAVAILABLE or MAIL_UNAVAILABLE
+      description: DATABASE_UNAVAILABLE
       headers:
         X-Request-Id:
           schema:
@@ -832,59 +739,6 @@ components:
           maxLength: 254
       required:
         - email
-    Receipt:
-      type: object
-      properties:
-        message:
-          type: string
-      required:
-        - message
-    Verify:
-      type: object
-      properties:
-        code:
-          type: string
-          pattern: ^[a-f0-9]{48}$
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        password:
-          type: string
-          format: password
-          minLength: 8
-          maxLength: 128
-          description: Include uppercase, lowercase and a symbol.
-        role:
-          type: string
-          enum:
-            - buyer
-            - artist
-          default: buyer
-      required:
-        - code
-        - name
-        - password
-    Verified:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-        role:
-          type: string
-          enum:
-            - buyer
-            - artist
-            - admin
-      required:
-        - id
-        - name
-        - role
     Signup:
       allOf:
         - $ref: '#/components/schemas/Login'

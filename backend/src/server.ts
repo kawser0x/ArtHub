@@ -18,23 +18,22 @@ const identity = createIdentity(db.prisma, {
   baseURL: env.BETTER_AUTH_URL,
   google: env.google,
   secret: env.BETTER_AUTH_SECRET,
+  async sendReset(to, token) {
+    await mail.sendMail({
+      from: env.MAIL_FROM,
+      to,
+      subject: "Reset your ArtHub password",
+      text:
+        "Use this one-time password reset code within 15 minutes. If you did not request this, ignore this email.\n\n" +
+        token,
+    });
+  },
   async sendLink(to, url) {
     await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));
   },
 });
 const server = createApp(
   (sql, args) => db.pool.query(sql, args),
-  async (to, code) => {
-    await mail.sendMail({
-      from: env.MAIL_FROM,
-      to,
-      subject: "Verify your ArtHub email",
-      text:
-        "Enter this code in ArtHub within 15 minutes. Never share it. Ignore this email if you did not register.\n\n" +
-        code,
-    });
-  },
-  env.JWT_SECRET,
   db.check,
   identity,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));

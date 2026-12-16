@@ -16,9 +16,10 @@ import { googleCredentials } from "../src/config/env.js";
 async function setupIdentity(
   t: TestContext,
   google?: { clientId: string; clientSecret: string },
+  restored?: PGlite,
 ) {
-  const pg = new PGlite();
-  await applyLocalSchema(pg);
+  const pg = restored ?? new PGlite();
+  if (!restored) await applyLocalSchema(pg);
   const socket = new PGLiteSocketServer({
     db: pg,
     host: "127.0.0.1",
@@ -33,11 +34,15 @@ async function setupIdentity(
   let link = "";
   const mail = nodemailer.createTransport({ jsonTransport: true });
   const inbox: string[] = [];
+  const resets = new Map<string, string>();
   let rejectMail = false;
   const identity = createIdentity(db.prisma, {
     baseURL: origin,
     google,
     secret: randomBytes(32).toString("hex"),
+    sendReset: async (email, token) => {
+      resets.set(email, token);
+    },
     sendLink: async (email, url) => {
       if (rejectMail) throw new Error("private SMTP failure details");
       const result = await mail.sendMail(
@@ -52,8 +57,6 @@ async function setupIdentity(
   });
   const server = createApp(
     (sql, args) => db.pool.query(sql, args),
-    async () => {},
-    "legacy",
     db.check,
     identity,
   ).listen(0, "127.0.0.1");
@@ -90,6 +93,7 @@ async function setupIdentity(
     origin,
     verificationLink: () => link,
     inbox,
+    resets,
     rejectMail: (value: boolean) => {
       rejectMail = value;
     },
@@ -488,4 +492,116 @@ test("Google credentials are optional but must be configured together", () => {
     () => googleCredentials({ GOOGLE_CLIENT_SECRET: "test" }),
     /together/,
   );
+});
+
+test("account cutover restores a snapshot and preserves login and marketplace access", async (t) => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const { hashPassword } = await import("better-auth/crypto");
+  const { default: jwt } = await import("jsonwebtoken");
+  const source = new PGlite();
+  const migration = (name: string) =>
+    readFileSync("prisma/migrations/" + name + "/migration.sql", "utf8");
+  for (const dir of readdirSync("prisma/migrations")
+    .sort()
+    .filter((d) => /^000[1-4]_/.test(d)))
+    await source.exec(migration(dir));
+  const oldEmail = "legacy@example.org";
+  const nativeEmail = "native@example.org";
+  const pendingEmail = "pending@example.org";
+  const password = "Original-pass1!";
+  await source.exec(`
+ INSERT INTO users(email,name,role,password_hash,verified_at,email_verified) VALUES
+ ('legacy@example.org','Legacy','artist','legacy-scrypt',now(),true),
+ ('pending@example.org','Pending','buyer','',null,false),
+ ('native@example.org','Native','buyer',null,null,true);
+ INSERT INTO artworks(artist,title,category,description,image_url,price_cents,stock)
+ SELECT id,'Ocean','Print','','/art/coast.svg',1000,1 FROM users WHERE role='artist';
+ INSERT INTO favorites SELECT u.id,a.id FROM users u CROSS JOIN artworks a WHERE u.email='native@example.org';
+ `);
+  await source.query(
+    "INSERT INTO accounts(user_id,account_id,provider_id,password) SELECT id,id::text,'credential',$1 FROM users WHERE email=$2",
+    [await hashPassword(password), nativeEmail],
+  );
+  const snapshot = async (pg: PGlite) =>
+    (
+      await pg.query<{ id: string; email: string }>(
+        "SELECT u.id,u.email,u.name,u.role,u.email_verified,u.verified_at,a.id AS artwork,f.artwork AS favorite FROM users u LEFT JOIN artworks a ON u.id=a.artist LEFT JOIN favorites f ON f.buyer=u.id ORDER BY u.email",
+      )
+    ).rows;
+  const before = await snapshot(source);
+  const backup = await source.dumpDataDir();
+  await source.close();
+  const pg = new PGlite({ loadDataDir: backup });
+  assert.deepEqual(await snapshot(pg), before);
+  await pg.exec(migration("0005_account_cutover"));
+  assert.deepEqual(await snapshot(pg), before);
+  const { db, request, resets, verificationLink, base } = await setupIdentity(
+    t,
+    undefined,
+    pg,
+  );
+  assert.equal(await db.prisma.account.count(), 3);
+  assert.equal(await db.prisma.account.count({ where: { password: null } }), 2);
+  const oldId = before.find((u) => u.email === oldEmail)!.id;
+  const oldToken = jwt.sign({}, "legacy", { subject: oldId, expiresIn: "1h" });
+  for (const path of ["register", "verify", "resend", "login"]) {
+    assert.equal((await request("/auth/" + path, {}, {})).status, 404);
+  }
+  assert.equal(
+    (await request("/me", { authorization: "Bearer " + oldToken })).status,
+    401,
+  );
+  const login = (email: string, password: string) =>
+    request("/auth/sign-in/email", {}, { email, password });
+  const fresh = "Replacement-pass1!";
+  async function reset(email: string) {
+    assert.equal(
+      (await request("/auth/request-password-reset", {}, { email })).status,
+      200,
+    );
+    const token = resets.get(email);
+    assert(token);
+    const submit = () =>
+      request("/auth/reset-password", {}, { token, newPassword: fresh });
+    assert.equal((await submit()).status, 200);
+    assert.equal((await submit()).status, 400);
+  }
+  const listing = {
+    title: "Sunrise",
+    category: "Oil",
+    description: "",
+    priceCents: 2500,
+    stock: 1,
+    imageUrl: "https://example.org/art.jpg",
+  };
+  const cookie = (r: Response) => ({
+    cookie: r.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; "),
+  });
+  const buyer = await login(nativeEmail, password);
+  assert.equal(buyer.status, 200);
+  assert.equal(
+    (await request("/artworks", cookie(buyer), listing)).status,
+    403,
+  );
+  assert.equal((await login(oldEmail, password)).status, 401);
+  await reset(oldEmail);
+  const artist = await login(oldEmail, fresh);
+  assert.equal(artist.status, 200);
+  assert.equal(
+    (await request("/artworks", cookie(artist), listing)).status,
+    201,
+  );
+  assert.equal(
+    (await request("/me", { authorization: "Bearer " + oldToken })).status,
+    401,
+  );
+  await reset(pendingEmail);
+  assert.equal((await login(pendingEmail, fresh)).status, 403);
+  await request("/auth/send-verification-email", {}, { email: pendingEmail });
+  const url = new URL(verificationLink());
+  await fetch(base + url.pathname + url.search, { redirect: "manual" });
+  assert.equal((await login(pendingEmail, fresh)).status, 200);
 });

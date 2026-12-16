@@ -14,6 +14,7 @@ export function createIdentity(
     secret: string;
     google?: { clientId: string; clientSecret: string };
     sendLink: (email: string, url: string) => Promise<void>;
+    sendReset: (email: string, token: string) => Promise<void>;
   },
 ) {
   const links = verificationLinks(prisma, config.sendLink);
@@ -46,7 +47,19 @@ export function createIdentity(
         },
       },
     },
-    emailAndPassword: { enabled: true, requireEmailVerification: true },
+    emailAndPassword: {
+      enabled: true,
+      requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: 900,
+      revokeSessionsOnPasswordReset: true,
+      async sendResetPassword({ user, token }) {
+        const credential = await prisma.account.findFirst({
+          where: { userId: user.id, providerId: "credential" },
+          select: { id: true },
+        });
+        if (credential) await config.sendReset(user.email, token);
+      },
+    },
     emailVerification: {
       sendOnSignUp: true,
       expiresIn: linkLifetimeSeconds,

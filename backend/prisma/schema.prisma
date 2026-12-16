@@ -23,11 +23,7 @@ model User {
   accounts              Account[]
   sessions              Session[]
   uploads               Upload[]
-  // Temporary credentials used by the existing code-based login.
-  passwordHash          String?    @map("password_hash")
   verifiedAt            DateTime?  @map("verified_at") @db.Timestamptz(6)
-  codeHash              String?    @unique @map("code_hash")
-  expires               DateTime?  @db.Timestamptz(6)
   artworks              Artwork[]
   favorites             Favorite[]
 

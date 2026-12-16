@@ -32,7 +32,6 @@ export function serverEnv(source: NodeJS.ProcessEnv) {
   const DATABASE_URL = databaseUrl(source.DATABASE_URL);
   const result = z
     .object({
-      JWT_SECRET: z.string().min(32),
       BETTER_AUTH_SECRET: z.string().trim().min(32),
       BETTER_AUTH_URL: z
         .url({ protocol: /^https?$/ })

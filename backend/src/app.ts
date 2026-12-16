@@ -8,8 +8,6 @@ import { rateLimit } from "express-rate-limit";
 
 export function createApp(
   query: Query,
-  send: (to: string, code: string) => Promise<void>,
-  secret: string,
   checkDatabase = async () => {
     await query("SELECT 1");
   },
@@ -30,7 +28,7 @@ export function createApp(
     }
     app.get("/api/auth/verify-email", identity.consumeLink, identity.handler);
     app.post(
-      "/api/auth/send-verification-email",
+      ["/api/auth/send-verification-email", "/api/auth/request-password-reset"],
       rateLimit({
         windowMs: httpConfig.authWindowMs,
         limit: httpConfig.emailLimit,
@@ -38,6 +36,7 @@ export function createApp(
       }),
       identity.handler,
     );
+    app.post("/api/auth/reset-password", identity.handler);
     app.all(
       /^\/api\/auth\/(sign-up\/email|sign-in\/email|get-session|token|jwks|sign-out)\/?$/,
       identity.handler,
@@ -46,7 +45,7 @@ export function createApp(
   app.use(
     "/api",
     express.json({ limit: httpConfig.bodyLimit, strict: false }),
-    apiRouter({ query, send, secret, checkDatabase, identity }),
+    apiRouter({ query, checkDatabase, identity }),
   );
   app.use(notFound);
   app.use(errors);

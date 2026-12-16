@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 const failures = {
   INVALID_JSON: [400, "Provide valid JSON."],
   INVALID_INPUT: [400, "Check the request parameters and fields."],
-  INVALID_CODE: [400, "Invalid or expired code."],
   INVALID_LINK: [
     400,
     "This verification link is invalid, expired or already used. Request a new link.",
@@ -16,7 +15,6 @@ const failures = {
   PAYLOAD_TOO_LARGE: [413, "JSON bodies cannot exceed 32 KB."],
   UNSUPPORTED_MEDIA_TYPE: [415, "Use application/json."],
   RATE_LIMITED: [429, "Too many requests. Try again later."],
-  MAIL_UNAVAILABLE: [503, "Mail unavailable. Please retry."],
   DATABASE_UNAVAILABLE: [503, "Database unavailable. Please retry."],
   INTERNAL_ERROR: [500, "An unexpected error occurred."],
 } as const;

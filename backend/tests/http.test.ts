@@ -6,15 +6,11 @@ import { createApp } from "../src/app.js";
 test("HTTP responses use request IDs and never reflect input or internal errors", async (t) => {
   const sensitive = "private-test-marker";
   let offline = false;
-  const server = createApp(
-    async (sql) => {
-      if (offline || sql !== "SELECT 1")
-        throw Error("postgresql://user:" + sensitive + "@db/private");
-      return { rows: [] };
-    },
-    async () => {},
-    sensitive,
-  ).listen(0, "127.0.0.1");
+  const server = createApp(async (sql) => {
+    if (offline || sql !== "SELECT 1")
+      throw Error("postgresql://user:" + sensitive + "@db/private");
+    return { rows: [] };
+  }).listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
   });
@@ -56,22 +52,16 @@ test("HTTP responses use request IDs and never reflect input or internal errors"
   }
   await check("/unknown/" + sensitive, 404, "NOT_FOUND");
   await check("/favorites/missing/path", 404, "NOT_FOUND");
-  await check("/auth/login", 400, "INVALID_JSON", '{"password":"' + sensitive);
+  await check("/artworks", 400, "INVALID_JSON", '{"description":"' + sensitive);
   await check(
-    "/auth/register",
-    400,
-    "INVALID_INPUT",
-    JSON.stringify({ email: sensitive }),
-  );
-  await check(
-    "/auth/login",
+    "/artworks",
     415,
     "UNSUPPORTED_MEDIA_TYPE",
     sensitive,
-    "text/plain",
+    "application/json; charset=iso-8859-1",
   );
   await check(
-    "/auth/login",
+    "/artworks",
     413,
     "PAYLOAD_TOO_LARGE",
     JSON.stringify("a".repeat(33000)),

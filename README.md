@@ -44,4 +44,4 @@ The backend test command also builds the API. GitHub Actions runs these checks o
 - [Prototype](prototype/) preserves the original standalone server for migration comparisons.
 - [Architecture](architucter.md), [theme](theme.md) and [plan](PROJECT_PLAN.md) describe current and future work.
 
-The initial gallery is read-only. Better Auth, Prisma, MongoDB comments, dashboards and payment processing are later milestones. No production deployment is configured.
+The initial gallery is read-only. The persistent backend uses Better Auth and Prisma. Read the [migration runbook](backend/docs/account-migration.md) before upgrading. MongoDB comments, dashboards and payment processing are later milestones. No production deployment is configured.
