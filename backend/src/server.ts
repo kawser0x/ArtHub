@@ -16,6 +16,7 @@ const mail = nodemailer.createTransport({
 });
 const identity = createIdentity(db.prisma, {
   baseURL: env.BETTER_AUTH_URL,
+  google: env.google,
   secret: env.BETTER_AUTH_SECRET,
   async sendLink(to, url) {
     await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));

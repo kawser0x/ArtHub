@@ -8,6 +8,49 @@ info:
 servers:
   - url: /api
 paths:
+  /auth/sign-in/social:
+    post:
+      summary: Start Google sign-in when configured
+      tags: [Better Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [google]}
+                callbackURL: {type: string, example: /}
+                errorCallbackURL: {type: string, example: /}
+                disableRedirect: {type: boolean}
+      responses:
+        '200':
+          description: Preserve the state cookie and navigate to the authorization URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: {type: string, format: uri}
+                  redirect: {type: boolean}
+        '403':
+          description: Untrusted callback origin
+        default:
+          description: Better Auth error or disabled provider
+  /auth/callback/google:
+    get:
+      summary: Complete the Google authorization flow
+      tags: [Better Auth]
+      parameters:
+        - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        '302':
+          description: Redirect with a session on success or an error such as access_denied or account_not_linked
+        default:
+          description: Better Auth error or disabled provider
   /auth/sign-up/email:
     post:
       summary: Register a Better Auth account and send a verification link

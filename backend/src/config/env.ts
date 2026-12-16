@@ -19,6 +19,15 @@ export function databaseUrl(value: string | undefined) {
 }
 
 const port = z.coerce.number().int().min(1).max(65535);
+export function googleCredentials(source: NodeJS.ProcessEnv) {
+  const clientId = source.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = source.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientId && !clientSecret) return undefined;
+  if (!clientId || !clientSecret)
+    throw new Error("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together.");
+  return { clientId, clientSecret };
+}
+
 export function serverEnv(source: NodeJS.ProcessEnv) {
   const DATABASE_URL = databaseUrl(source.DATABASE_URL);
   const result = z
@@ -41,5 +50,5 @@ export function serverEnv(source: NodeJS.ProcessEnv) {
       "Invalid backend settings: " +
         result.error.issues.map((i) => i.path.join(".")).join(", "),
     );
-  return { DATABASE_URL, ...result.data };
+  return { DATABASE_URL, ...result.data, google: googleCredentials(source) };
 }

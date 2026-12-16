@@ -41,6 +41,16 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 
 Better Auth routes handle their own request bodies and error responses. The older registration codes and one-hour tokens below remain separate until account migration. Better Auth logout applies only to its own sessions.
 
+## Google OAuth
+
+In persistent mode, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET together in backend/.env and restart the API. Leave both empty to disable Google sign-in. Keep the secret out of the frontend. No schema migration is needed beyond the existing migrations.
+
+Register the exact public callback URL for the Google web client. For BETTER_AUTH_URL=http://localhost:3000 use `http://localhost:3000/api/auth/callback/google`. For production use your HTTPS public origin with the same path. Keep the callback on the same origin as the initial request so the browser can return its state cookie.
+
+POST `/api/auth/sign-in/social` with `{"provider":"google","callbackURL":"/","errorCallbackURL":"/","disableRedirect":true}`. Keep cookies and navigate to the returned URL. Better Auth handles the callback and sets a session cookie. Read `/api/me` after returning.
+
+Only verified Google email addresses can sign in. New users start as buyers. Returning users keep their account and role. An existing email under a different identity returns `account_not_linked`. Use the original sign-in method. Canceling consent returns `access_denied` without creating a session.
+
 ## Verification links
 
 Run `npm run db:migrate` to apply migration 0004 before starting the persistent server. Earlier links have no stored digest and need to be reissued. Use the public origin in BETTER_AUTH_URL and configure SMTP in the backend environment.

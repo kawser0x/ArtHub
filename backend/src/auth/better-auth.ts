@@ -12,17 +12,31 @@ export function createIdentity(
   config: {
     baseURL: string;
     secret: string;
+    google?: { clientId: string; clientSecret: string };
     sendLink: (email: string, url: string) => Promise<void>;
   },
 ) {
   const links = verificationLinks(prisma, config.sendLink);
+  const origin = new URL(config.baseURL).origin;
   const auth = betterAuth({
     appName: "ArtHub",
     baseURL: config.baseURL,
+    trustedOrigins: [origin],
+    onAPIError: { errorURL: origin + "/" },
+    socialProviders: config.google ? { google: config.google } : {},
+    account: {
+      encryptOAuthTokens: true,
+      accountLinking: { enabled: false },
+    },
     secret: config.secret,
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     advanced: { database: { generateId: "uuid" } },
     user: {
+      validateUserInfo: ({ source, user }) => {
+        if (source.method === "oauth" && user.emailVerified !== true) {
+          return { error: "unverified_provider_email" };
+        }
+      },
       additionalFields: {
         role: {
           type: "string",
@@ -54,7 +68,6 @@ export function createIdentity(
       }),
     ],
   });
-  const origin = new URL(config.baseURL).origin;
   async function resolve(req: Request) {
     if (req.headers.authorization !== undefined) {
       const token = req.headers.authorization.match(/^Bearer (\S+)$/)?.[1];
@@ -85,6 +98,11 @@ export function createIdentity(
     });
     return current?.user.id ?? null;
   }
-  return { handler: toNodeHandler(auth), resolve, consumeLink: links.consume };
+  return {
+    handler: toNodeHandler(auth),
+    resolve,
+    consumeLink: links.consume,
+    googleEnabled: !!config.google,
+  };
 }
 export type Identity = ReturnType<typeof createIdentity>;

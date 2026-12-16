@@ -24,6 +24,10 @@ export function createApp(
   });
   if (identity) {
     // Better Auth consumes the original request stream, before express.json.
+    if (identity.googleEnabled) {
+      app.post("/api/auth/sign-in/social", identity.handler);
+      app.get("/api/auth/callback/google", identity.handler);
+    }
     app.get("/api/auth/verify-email", identity.consumeLink, identity.handler);
     app.post(
       "/api/auth/send-verification-email",

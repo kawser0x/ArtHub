@@ -11,8 +11,12 @@ import { createIdentity } from "../src/auth/better-auth.js";
 import { createApp } from "../src/app.js";
 import nodemailer from "nodemailer";
 import { verificationMessage } from "../src/auth/verification.js";
+import { googleCredentials } from "../src/config/env.js";
 
-async function setupIdentity(t: TestContext) {
+async function setupIdentity(
+  t: TestContext,
+  google?: { clientId: string; clientSecret: string },
+) {
   const pg = new PGlite();
   await applyLocalSchema(pg);
   const socket = new PGLiteSocketServer({
@@ -32,6 +36,7 @@ async function setupIdentity(t: TestContext) {
   let rejectMail = false;
   const identity = createIdentity(db.prisma, {
     baseURL: origin,
+    google,
     secret: randomBytes(32).toString("hex"),
     sendLink: async (email, url) => {
       if (rejectMail) throw new Error("private SMTP failure details");
@@ -320,4 +325,167 @@ test("failed mail is retryable and resend requests are bounded", async (t) => {
   for (let i = 0; i < 3; i++) assert.equal((await send()).status, 200);
   assert.equal((await send()).status, 429);
   assert.equal(inbox.length, 2);
+});
+
+test("Google OAuth validates callbacks and keeps existing identities separate", async (t) => {
+  const google = {
+    clientId: "test-client.apps.googleusercontent.com",
+    clientSecret: "test-only",
+  };
+  const { db, request, origin } = await setupIdentity(t, google);
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { default: jwt } = await import("jsonwebtoken");
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const kid = "test-key";
+  const email = "google@example.org";
+  let profile = { email, sub: "google-123", email_verified: true };
+  let exchanges = 0;
+  const localFetch = globalThis.fetch;
+  // Keep the real Better Auth provider, state checks, PKCE and signature verification.
+  // Only the provider's HTTPS responses are simulated.
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.hostname === "127.0.0.1") return localFetch(input, init);
+      if (url.href === "https://www.googleapis.com/oauth2/v3/certs")
+        return Response.json({
+          keys: [
+            {
+              ...publicKey.export({ format: "jwk" }),
+              kid,
+              alg: "RS256",
+              use: "sig",
+            },
+          ],
+        });
+      assert.equal(url.href, "https://oauth2.googleapis.com/token");
+      exchanges++;
+      const token = jwt.sign(
+        { ...profile, name: "Example Artist", role: "admin" },
+        privateKey,
+        {
+          algorithm: "RS256",
+          keyid: kid,
+          issuer: "https://accounts.google.com",
+          audience: google.clientId,
+          expiresIn: "5m",
+        },
+      );
+      return Response.json({
+        access_token: "local-token",
+        token_type: "Bearer",
+        expires_in: 300,
+        id_token: token,
+      });
+    },
+  );
+  const cookies = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+  const start = (callbackURL = origin + "/") =>
+    request(
+      "/auth/sign-in/social",
+      {},
+      {
+        provider: "google",
+        callbackURL,
+        errorCallbackURL: origin + "/",
+        disableRedirect: true,
+      },
+    );
+  assert.equal((await start("https://outside.invalid/")).status, 403);
+  async function callback(cancel = false) {
+    const response = await start();
+    assert.equal(response.status, 200);
+    const url = new URL(((await response.json()) as { url: string }).url);
+    assert.equal(url.origin, "https://accounts.google.com");
+    assert.equal(
+      url.searchParams.get("redirect_uri"),
+      origin + "/api/auth/callback/google",
+    );
+    assert(url.searchParams.get("code_challenge"));
+    const state = url.searchParams.get("state");
+    assert(state);
+    const params = new URLSearchParams({ state });
+    params.set(
+      cancel ? "error" : "code",
+      cancel ? "access_denied" : "test-code",
+    );
+    const result = await request("/auth/callback/google?" + params, {
+      cookie: cookies(response),
+    });
+    assert.equal(result.status, 302);
+    const redirect = new URL(result.headers.get("location")!, origin);
+    assert.equal(redirect.origin, origin);
+    return {
+      cookie: cookies(result),
+      error: redirect.searchParams.get("error"),
+    };
+  }
+  assert.equal((await callback(true)).error, "access_denied");
+  assert.equal(exchanges, 0);
+  assert.equal(await db.prisma.session.count(), 0);
+  profile.email_verified = false;
+  assert((await callback()).error);
+  assert.equal(await db.prisma.user.count(), 0);
+  assert.equal(await db.prisma.session.count(), 0);
+  profile.email_verified = true;
+  const signed = await callback();
+  assert.equal(signed.error, null);
+  const me = await request("/me", { cookie: signed.cookie });
+  assert.equal(me.status, 200);
+  const user = (await me.json()) as { role: string; email: string; id: string };
+  assert.equal(user.role, "buyer");
+  assert.equal(user.email, email);
+  assert.equal((await callback()).error, null);
+  assert.equal(await db.prisma.user.count(), 1);
+  assert.equal(await db.prisma.account.count(), 1);
+  const sessions = await db.prisma.session.count();
+  profile = { ...profile, email_verified: false };
+  assert((await callback()).error);
+  profile = {
+    email: "artist@example.org",
+    sub: "google-456",
+    email_verified: true,
+  };
+  const existing = await db.prisma.user.create({
+    data: {
+      email: profile.email,
+      name: "Artist",
+      role: "artist",
+      emailVerified: true,
+      accounts: {
+        create: {
+          providerId: "credential",
+          accountId: "local-account",
+          password: "test-hash",
+        },
+      },
+    },
+  });
+  assert.equal((await callback()).error, "account_not_linked");
+  assert.equal(
+    await db.prisma.account.count({ where: { userId: existing.id } }),
+    1,
+  );
+  assert.equal(await db.prisma.user.count(), 2);
+  assert.equal(await db.prisma.session.count(), sessions);
+});
+
+test("Google credentials are optional but must be configured together", () => {
+  assert.equal(googleCredentials({}), undefined);
+  assert.throws(
+    () => googleCredentials({ GOOGLE_CLIENT_ID: "test" }),
+    /together/,
+  );
+  assert.throws(
+    () => googleCredentials({ GOOGLE_CLIENT_SECRET: "test" }),
+    /together/,
+  );
 });
