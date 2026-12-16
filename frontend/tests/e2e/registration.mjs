@@ -1,8 +1,10 @@
-// Requires a built backend, a running Next.js preview and Chrome.
+// Requires both builds and Chrome. This test starts its own Next.js preview.
 // Signup requests go only to the disposable test API. No SMTP or persistent data.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { createServer } from "node:http";
+import next from "next";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -16,9 +18,16 @@ const backend = new URL("../../../backend/", import.meta.url);
 const load = createRequire(new URL("package.json", backend));
 const { PGlite } = load("@electric-sql/pglite");
 const { PGLiteSocketServer } = load("@electric-sql/pglite-socket");
-const origin = process.env.WEB_ORIGIN || "http://127.0.0.1:3000";
 
-test("registration validates locally and reaches Better Auth with both roles", async (t) => {
+test("buyer and artist signup, verification, reload and expired link recovery", async (t) => {
+  const web = createServer();
+  web.listen(0, "127.0.0.1");
+  await once(web, "listening");
+  const origin = "http://127.0.0.1:" + web.address().port;
+  t.after(() => {
+    web.close();
+    web.closeAllConnections();
+  });
   const pg = new PGlite();
   const socket = new PGLiteSocketServer({
     db: pg,
@@ -58,12 +67,28 @@ test("registration validates locally and reaches Better Auth with both roles", a
     await pg.close();
   });
   await once(server, "listening");
+  const api = "http://127.0.0.1:" + server.address().port;
+  process.env.API_ORIGIN = api;
+  const preview = next({
+    dev: false,
+    hostname: "127.0.0.1",
+    port: web.address().port,
+  });
+  await preview.prepare();
+  web.on("request", preview.getRequestHandler());
+  t.after(() => preview.close());
   const browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "chrome",
   });
   t.after(() => browser.close());
   const page = await browser.newPage({ baseURL: origin });
   page.setDefaultTimeout(7000);
+  await page.route("**/api/auth/send-verification-email", async (route) => {
+    const response = await route.fetch({
+      url: api + "/api/auth/send-verification-email",
+    });
+    await route.fulfill({ response });
+  });
   let requests = 0;
   await page.route("**/api/auth/sign-up/email", async (route) => {
     requests++;
@@ -125,6 +150,41 @@ test("registration validates locally and reaches Better Auth with both roles", a
     const user = await db.prisma.user.findUniqueOrThrow({ where: { email } });
     assert.equal(user.role, role);
     assert.equal(user.emailVerified, false);
+    assert.equal(page.url(), origin + "/verify-email");
+    const countdown = page.getByRole("button", { name: /Resend in/ });
+    assert.ok(await countdown.isDisabled());
+    await page.reload();
+    await countdown.waitFor();
+    assert.ok(await countdown.isDisabled());
+    const link = inbox.get(email);
+    if (role === "artist") {
+      await db.prisma.user.update({
+        where: { email },
+        data: { verificationExpiresAt: new Date(0) },
+      });
+      await page.clock.install();
+      await page.clock.fastForward(61000);
+      await page.goto(link);
+      await page.getByRole("heading", { name: /Link expired/ }).waitFor();
+      await page
+        .getByRole("button", { name: "Resend verification email" })
+        .click();
+      await countdown.waitFor();
+      assert.notEqual(inbox.get(email), link);
+    }
+    await page.goto(inbox.get(email));
+    const verified = page.getByRole("heading", { name: "Email verified" });
+    await verified.waitFor();
+    assert.ok(!page.url().includes("token"));
+    assert.equal(
+      (await db.prisma.user.findUniqueOrThrow({ where: { email } }))
+        .emailVerified,
+      true,
+    );
+    await page.reload();
+    await verified.waitFor();
+    await page.goto(inbox.get(email));
+    await page.getByRole("heading", { name: /Link expired/ }).waitFor();
   }
   assert.equal(requests, 3);
 });

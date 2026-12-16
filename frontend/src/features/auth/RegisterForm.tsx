@@ -1,17 +1,18 @@
 "use client";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { rememberVerification } from "./verification";
 import { useRef, useState, type FormEvent } from "react";
 import AppButton from "../../components/ui/AppButton";
 import FormField from "../../components/ui/FormField";
 import { signUpEmail } from "../../lib/auth/client";
-import { maskEmail, validateSignup, type FieldErrors } from "./registration";
+import { validateSignup, type FieldErrors } from "./registration";
 
 export default function RegisterForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [destination, setDestination] = useState("");
+  const router = useRouter();
   const pending = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -32,33 +33,15 @@ export default function RegisterForm() {
     pending.current = true;
     setBusy(true);
     const message = await signUpEmail(result.signup);
-    pending.current = false;
-    setBusy(false);
-    if (message) setFailure(message);
-    else setDestination(maskEmail(result.signup.email));
+    if (message) {
+      pending.current = false;
+      setBusy(false);
+      setFailure(message);
+      return;
+    }
+    rememberVerification(result.signup.email);
+    router.replace("/verify-email");
   }
-
-  if (destination)
-    return (
-      <section className="auth-instructions">
-        <h1
-          tabIndex={-1}
-          ref={(heading) => {
-            heading?.focus();
-          }}
-        >
-          Check your email
-        </h1>
-        <p>
-          Look for a message from ArtHub at <strong>{destination}</strong>. Open
-          the verification link within 15 minutes to confirm your account.
-        </p>
-        <p>If you don’t see it, check your spam folder.</p>
-        <Link href="/" className="ah-button">
-          Return to gallery
-        </Link>
-      </section>
-    );
 
   return (
     <>

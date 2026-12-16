@@ -25,3 +25,33 @@ export async function signUpEmail(signup: Signup): Promise<string | null> {
     return "We couldn’t reach ArtHub. Check your connection and try again.";
   }
 }
+
+export async function resendVerification(
+  email: string,
+): Promise<{ error?: string; retryAfter?: number }> {
+  try {
+    const response = await fetch("/api/auth/send-verification-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (response.status === 429) {
+      const wait = Number(response.headers.get("Retry-After"));
+      return {
+        error: "Too many requests. Wait before trying again.",
+        retryAfter: wait > 0 && Number.isFinite(wait) ? wait : 60,
+      };
+    }
+    if (response.status === 404)
+      return { error: "Email delivery is unavailable in the gallery demo." };
+    if (response.ok && (await response.json()).status === true) return {};
+    return {
+      error: "We couldn’t send the verification email. Try again later.",
+    };
+  } catch {
+    return {
+      error: "We couldn’t reach ArtHub. Check your connection and try again.",
+    };
+  }
+}
