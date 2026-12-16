@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 10` to build the registration page.
+**Next action** — Say `do step 11` to build the email verification page.
 
 ## How to work through the plan
 
@@ -102,11 +102,15 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   **Verified** — In frontend, `npm run lint`, `npm test` (3 passed), `npm run build` and `npm run test:nav` passed. Chrome tested keyboard navigation at 1280 and 390 px, Escape, focus restoration, public links and simulated buyer, artist and admin sessions against the running preview. The GitHub link returned HTTP 200. From the root, `node scripts/smoke.mjs --isolated` passed with all four artwork assets.
 
-- [ ] **Step 10 — Registration page** · `WEB`
+- [x] **Step 10 — Registration page** · `WEB`
 
   Build /register with full name, email, password confirmation and buyer or artist selection.
 
   **Acceptance check** — Invalid fields show useful messages. A valid signup opens verification instructions.
+
+  **Completed** — `acb7eab` added /register, buyer and artist signup, field validation, password visibility and masked verification instructions. The gallery demo still has email disabled.
+
+  **Verified** — Frontend `npm run lint`, `npm test` (6 passed), `npm run build`, `npm run test:nav` and `npm run test:register` passed. The registration test uses Chrome, a running Next.js preview and the built backend. It checked validation, retry and successful signup at 1280 and 375 px using Better Auth, Prisma and a disposable PGlite database. It captured verification links in memory and confirmed both accounts had the selected role and remained unverified.
 
 - [ ] **Step 11 — Email verification page** · `WEB`
 
