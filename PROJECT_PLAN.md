@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 6` to implement email verification safeguards.
+**Next action** — Say `do step 7` to integrate Google OAuth.
 
 ## How to work through the plan
 
@@ -66,11 +66,13 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
   Completed in `e2da703`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and seven tests. Public admin registration failed and existing cookies and JWTs reflected role changes immediately. The [private first-admin command](backend/README.md#first-administrator) promoted a verified fixture and refused a second run in isolated PGlite. No persistent account was changed.
 
-- [ ] **Step 6 — Email verification** · `API+API`
+- [x] **Step 6 — Email verification** · `API+API`
 
   Send expiring single-use links through SMTP. Require verification before sign-in and throttle resends.
 
   **Acceptance check** — Capture a link in a test inbox. Test success, expiry, replay, unverified login, resend limits and mail failure.
+
+  Completed in `aea873d` and `5f728fc`. `npm --prefix backend run lint` and `npm --prefix backend test` passed, including compilation and nine tests. Captured Nodemailer messages verified single-use links, concurrent clicks, expiry, resend throttling, blocked login and recovery after simulated mail failure. Prisma deploy and diff passed on fresh PGlite. OpenAPI references resolved. Persistent installations need migration 0004 and SMTP settings. No external email was sent.
 
 - [ ] **Step 7 — Google OAuth** · `API`
 
