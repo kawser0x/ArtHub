@@ -1,3 +1,4 @@
+import ImagePicker from "../../../features/uploads/ImagePicker";
 import SessionUnavailable from "../../../features/auth/SessionUnavailable";
 import Link from "next/link";
 import { requireDashboard } from "../../../lib/auth/session";
@@ -17,7 +18,14 @@ export default async function DashboardEntry({
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
-      <p>Dashboard tools are coming soon.</p>
+      <p>
+        Prepare images for your profile or listings. Uploads are public and do
+        not update your profile or publish a listing.
+      </p>
+      <div className="upload-grid">
+        <ImagePicker purpose="avatar" name="avatarUploadId" />
+        {role === "artist" && <ImagePicker purpose="artwork" />}
+      </div>
       <div className="flex flex-wrap gap-4">
         <Link className="ah-button" href="/">
           Return home

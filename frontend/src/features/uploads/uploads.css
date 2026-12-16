@@ -1,0 +1,71 @@
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  margin: 28px 0;
+  align-items: start;
+}
+.image-picker {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--ah-line);
+  border-radius: 14px;
+  background: var(--ah-surface);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.image-picker legend {
+  float: left;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  width: 100%;
+}
+.image-picker > p {
+  color: var(--ah-muted);
+  clear: both;
+  padding-top: 8px;
+}
+.image-picker > div {
+  margin-top: 14px;
+}
+.image-picker [role="alert"] {
+  color: var(--ah-danger);
+}
+.image-picker a {
+  color: var(--ah-primary);
+  text-decoration: underline;
+  margin-left: 8px;
+}
+.image-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  min-height: 198px;
+  padding: 18px;
+  text-align: center;
+  background: var(--ah-subtle);
+  border: 1px dashed var(--ah-outline);
+  border-radius: 10px;
+  color: var(--ah-muted);
+}
+.image-drop[data-dragging="true"] {
+  background: var(--ah-selected);
+  border-color: var(--ah-primary);
+}
+.image-drop svg {
+  color: var(--ah-primary);
+}
+.image-drop .avatar-preview {
+  width: 128px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.image-drop .art-preview {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+}

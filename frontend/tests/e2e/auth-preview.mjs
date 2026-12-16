@@ -19,7 +19,7 @@ const load = createRequire(new URL("package.json", backend));
 const { PGlite } = load("@electric-sql/pglite");
 const { PGLiteSocketServer } = load("@electric-sql/pglite-socket");
 
-export async function authPreview(t, google) {
+export async function authPreview(t, google, imageHost) {
   const web = createServer();
   web.listen(0, "127.0.0.1");
   await once(web, "listening");
@@ -60,6 +60,7 @@ export async function authPreview(t, google) {
     (sql, args) => db.pool.query(sql, args),
     db.check,
     identity,
+    imageHost,
   );
   const server = apiApp.listen(0, "127.0.0.1");
   t.after(async () => {

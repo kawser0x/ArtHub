@@ -4,6 +4,7 @@ import FormField from "./ui/FormField";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import Price from "./Price";
+import { hostedImage } from "../features/uploads/uploadImage";
 
 type Artwork = {
   id: string;
@@ -13,6 +14,26 @@ type Artwork = {
   price_cents: number;
   description: string;
 };
+function ArtworkImage({ item }: { item: Artwork }) {
+  const [failed, setFailed] = useState(false);
+  const src = item.image_url;
+  if (failed || (!/^\/art\/[\w-]+\.svg$/.test(src) && !hostedImage(src)))
+    return (
+      <div className="grid aspect-[10/9] place-content-center bg-[var(--ah-subtle)] text-sm">
+        Image unavailable
+      </div>
+    );
+  return (
+    <Image
+      unoptimized
+      width={600}
+      height={540}
+      src={src}
+      alt={item.title}
+      onError={() => setFailed(true)}
+    />
+  );
+}
 export default function Gallery({ browse = false }: { browse?: boolean }) {
   const [items, setItems] = useState<Artwork[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
@@ -75,13 +96,7 @@ export default function Gallery({ browse = false }: { browse?: boolean }) {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
         {matches.map((item) => (
           <article key={item.id}>
-            <Image
-              unoptimized
-              width={600}
-              height={540}
-              src={item.image_url}
-              alt={item.title}
-            />
+            <ArtworkImage key={item.image_url} item={item} />
             <div className="p-4">
               <h3>{item.title}</h3>
               <p>{item.artist_name}</p>
