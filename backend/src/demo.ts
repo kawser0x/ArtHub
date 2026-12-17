@@ -4,20 +4,25 @@ import { createApp } from "./app.js";
 
 const db = new PGlite();
 await applyLocalSchema(db);
-const artist = await db.query<{ id: string }>(
-  "INSERT INTO users(email,name,role) VALUES ('studio@example.invalid','ArtHub Studio','artist') RETURNING id",
-);
-for (const [title, image, price] of [
-  ["Saltwater", "coast", 24000],
-  ["Orchard", "orchard", 32000],
-  ["The crossing", "crossing", 18500],
-  ["Evening tide", "tide", 27500],
-]) {
+import { studios, artworks } from "./db/collection.js";
+for (const u of studios)
   await db.query(
-    "INSERT INTO artworks(artist,title,category,description,image_url,price_cents,stock) VALUES ($1,$2,'Digital print',$2,$3,$4,1)",
-    [artist.rows[0].id, title, "/art/" + image + ".svg", price],
+    "INSERT INTO users(id,email,name,role) VALUES ($1,$2,$3,'artist')",
+    [u.id, u.email, u.name],
   );
-}
+for (const a of artworks)
+  await db.query(
+    "INSERT INTO artworks(id,artist,title,category,description,image_url,price_cents,stock,seeded_sales) VALUES ($1,$2,$3,$4,$3,$5,$6,1,$7)",
+    [
+      a.id,
+      a.artistId,
+      a.title,
+      a.category,
+      a.imageUrl,
+      a.priceCents,
+      a.seededSales,
+    ],
+  );
 const app = createApp((sql, args) => db.query(sql, args));
 app.listen(Number(process.env.PORT || 4000), "127.0.0.1", () =>
   console.log("ArtHub demo ready on loopback"),

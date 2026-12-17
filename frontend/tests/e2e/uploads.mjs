@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { authPreview } from "./auth-preview.mjs";
 
-test("preview, retry, and reuse an owned image after a listing validation error", async (t) => {
+test("publish, edit, browse and archive artwork with an owned image", async (t) => {
   let calls = 0;
   const { browser, origin, inbox, db } = await authPreview(
     t,
@@ -88,6 +88,71 @@ test("preview, retry, and reuse an owned image after a listing validation error"
   await input.setInputFiles(image);
   await picker.getByRole("button", { name: "Keep previous image" }).click();
   assert.equal(await readId(), uploadId);
+  await page.getByLabel("Title", { exact: true }).fill("Sea breeze");
+  await page.getByLabel("Category", { exact: true }).fill("Coast");
+  await page.getByLabel("Price (USD)").fill("29.01");
+  await page.getByRole("button", { name: "Publish artwork" }).click();
+  const row = page.getByRole("row").filter({ hasText: "Sea breeze" });
+  await row.getByText("$29.01").waitFor();
+  await row.getByText("Edit").click();
+  await page.getByRole("heading", { name: "Edit artwork" }).waitFor();
+  assert.equal(
+    await page.getByLabel("Title", { exact: true }).inputValue(),
+    "Sea breeze",
+  );
+  await page.getByLabel("Title", { exact: true }).fill("Morning breeze");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const edited = page.getByRole("row").filter({ hasText: "Morning breeze" });
+  await edited.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await edited.getByRole("link", { name: "Morning breeze" }).click();
+  await page.getByRole("heading", { name: "Morning breeze" }).waitFor();
+  const details = page.url();
+  const guest = await browser.newPage({ baseURL: origin });
+  await guest.goto("/");
+  await guest.getByText("Coast", { exact: true }).click();
+  await guest.getByText("Morning breeze").click();
+  await guest.locator("main a[href^='/artists/']").click();
+  await guest.getByRole("heading", { name: "Artist", exact: true }).waitFor();
+  for (const [width, count] of [
+    [375, 2],
+    [640, 3],
+    [800, 3],
+    [1024, 4],
+    [1280, 4],
+  ]) {
+    await guest.setViewportSize({ width, height: 820 });
+    await guest.goto("/browse?category=Coast");
+    await guest.reload();
+    await guest.locator("article").first().waitFor({ state: "visible" });
+    assert.equal(await guest.getByLabel("Category").inputValue(), "Coast");
+    assert.equal(
+      await guest
+        .locator("article")
+        .first()
+        .evaluate(
+          (el) =>
+            getComputedStyle(el.parentElement).gridTemplateColumns.split(" ")
+              .length,
+        ),
+      count,
+    );
+  }
+  await guest.goto("/browse?page=2");
+  await guest.getByLabel("Category").fill("Coast");
+  await guest.getByRole("button", { name: "Apply filters" }).click();
+  await guest.getByText("Morning breeze", { exact: true }).waitFor();
+  assert.equal(new URL(guest.url()).searchParams.has("page"), false);
+  assert.equal(await guest.getByRole("article").count(), 1);
+  await guest.close();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Remove artwork" }).click();
+  await page.waitForURL("**/dashboard/artist");
+  assert.equal((await context.request.get(details)).status(), 404);
+  assert.equal(
+    await db.prisma.artwork.count({ where: { removedAt: { not: null } } }),
+    1,
+  );
   await page.getByRole("link", { name: "Profile settings" }).click();
   const avatar = page.getByRole("group", { name: "Avatar image" });
   await avatar.locator('input[type="file"]').setInputFiles(image);

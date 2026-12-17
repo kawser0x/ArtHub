@@ -1,4 +1,4 @@
-import ImagePicker from "../../../features/uploads/ImagePicker";
+import Studio from "../../../components/Studio";
 import SessionUnavailable from "../../../features/auth/SessionUnavailable";
 import Link from "next/link";
 import { requireDashboard } from "../../../lib/auth/session";
@@ -18,11 +18,7 @@ export default async function DashboardEntry({
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
-      {role === "artist" && (
-        <div className="upload-grid">
-          <ImagePicker purpose="artwork" />
-        </div>
-      )}
+      {role === "artist" && <Studio />}
       <div className="flex flex-wrap gap-4">
         <Link className="ah-button" href="/dashboard/profile">
           Profile settings

@@ -1,12 +1,17 @@
 "use client";
-import AppButton from "./ui/AppButton";
-import FormField from "./ui/FormField";
+import Link from "next/link";
+
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Price from "./Price";
 import { hostedImage } from "../features/uploads/uploadImage";
 
-type Artwork = {
+export type Artwork = {
+  artist: string;
+  category: string;
+  stock: number;
+  created_at: string;
+  upload_id?: string;
   id: string;
   title: string;
   artist_name: string;
@@ -14,7 +19,7 @@ type Artwork = {
   price_cents: number;
   description: string;
 };
-function ArtworkImage({ item }: { item: Artwork }) {
+export function ArtworkImage({ item }: { item: Artwork }) {
   const [failed, setFailed] = useState(false);
   const src = item.image_url;
   if (failed || (!/^\/art\/[\w-]+\.svg$/.test(src) && !hostedImage(src)))
@@ -34,77 +39,39 @@ function ArtworkImage({ item }: { item: Artwork }) {
     />
   );
 }
-export default function Gallery({ browse = false }: { browse?: boolean }) {
-  const [items, setItems] = useState<Artwork[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
-    "loading",
-  );
-  const [query, setQuery] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/artworks", { signal: controller.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error();
-        const rows: Artwork[] = await r.json();
-        setItems(rows);
-        setStatus("ready");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("failed");
-      });
-    return () => controller.abort();
-  }, [attempt]);
-  const matches = items.filter((item) =>
-    (item.title + " " + item.artist_name)
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+export default function Gallery({
+  items,
+  featured = false,
+}: {
+  items: Artwork[];
+  featured?: boolean;
+}) {
+  if (!items.length) return <p role="status">No artworks found.</p>;
   return (
-    <section id="collection" className="wrap">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        {browse ? <h1>Browse artworks</h1> : <h2>Featured artworks</h2>}
-        <FormField
-          type="search"
-          placeholder="Search title or artist"
-          label="Search artworks"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {status === "loading" && <p role="status">Loading artwork…</p>}
-      {status === "failed" && (
-        <div role="alert">
-          The gallery could not load.{" "}
-          <AppButton
-            onPress={() => {
-              setStatus("loading");
-              setAttempt((n) => n + 1);
-            }}
-          >
-            Retry
-          </AppButton>
-        </div>
-      )}
-      {status === "ready" && !matches.length && (
-        <p role="status">
-          {items.length
-            ? "No matching artworks."
-            : "No artworks published yet."}
-        </p>
-      )}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-        {matches.map((item) => (
-          <article key={item.id}>
+    <div
+      className={
+        featured ? "grid grid-cols-2 md:grid-cols-3 gap-4" : "catalog-grid"
+      }
+    >
+      {items.map((item) => (
+        <article key={item.id}>
+          <Link className="block" href={"/artworks/" + item.id}>
             <ArtworkImage key={item.image_url} item={item} />
-            <div className="p-4">
-              <h3>{item.title}</h3>
-              <p>{item.artist_name}</p>
-              <Price cents={item.price_cents} />
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
+            <h3 className="px-4 pt-4">{item.title}</h3>
+          </Link>
+          <div className="px-4 pb-4">
+            <p>
+              <Link
+                className="hover:underline"
+                href={"/artists/" + item.artist}
+              >
+                {item.artist_name}
+              </Link>
+            </p>
+            <Price cents={item.price_cents} />
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }

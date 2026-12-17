@@ -359,12 +359,34 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
-  /artworks:
+  /me/artworks:
     get:
-      summary: Browse by title and category, newest first
+      summary: List active listings owned by the verified artist including upload IDs
       responses:
         '200':
-          description: Browse by title and category, newest first
+          description: Owned artwork array
+  /artists/{id}:
+    get:
+      summary: Public artist profile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Artist ID, display name and image
+        '404':
+          description: Artist unavailable
+  /discovery:
+    get:
+      summary: Six latest listings, top three artists by seeded sales and categories
+      responses:
+        '200':
+          description: Object with featured, artists and categories arrays
+  /artworks:
+    get:
+      summary: Search active artwork by title or artist with filters and sorting
+      responses:
+        '200':
+          description: Search active artwork by title or artist with filters and sorting
           headers:
             X-Request-Id:
               schema:
@@ -373,7 +395,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Catalog'
+                oneOf:
+                  - $ref: '#/components/schemas/Catalog'
+                  - type: object
+                    properties:
+                      items: { $ref: '#/components/schemas/Catalog' }
+                      total: { type: integer }
+                      page: { type: integer }
+                      pageSize: { type: integer, enum: [12] }
         '400':
           $ref: '#/components/responses/Error400'
         '500':
@@ -390,6 +419,11 @@ paths:
             type: string
             minLength: 1
             maxLength: 120
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: artist, in: query, schema: { type: string, format: uuid } }
+        - { name: minPrice, in: query, description: Minimum USD cents, schema: { type: integer, minimum: 0 } }
+        - { name: maxPrice, in: query, description: Maximum USD cents, schema: { type: integer, minimum: 0 } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc] } }
         - name: offset
           in: query
           schema:
@@ -949,13 +983,10 @@ components:
         - image_url
         - price_cents
         - stock
-        - currency
         - created_at
-        - updated_at
-        - upload_id
     Catalog:
       type: array
-      maxItems: 40
+      maxItems: 12
       items:
         allOf:
           - $ref: '#/components/schemas/Artwork'

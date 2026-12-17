@@ -31,7 +31,7 @@ POST `/api/auth/request-password-reset` with `{"email":"artist@example.org"}`. U
 
 ## Development fixtures
 
-After migrations, point DATABASE_URL at a development database and run `npm run db:seed`. This creates two sample profiles without login credentials, four uploads, four prints and one favorite. Stable UUIDs prevent duplicate records on repeated runs. Existing records are left unchanged. The command refuses to run when NODE_ENV is production.
+After migrations, point DATABASE_URL at a development database and run `npm run db:seed`. This creates four sample profiles without login credentials, six uploads, six prints and one favorite. Stable UUIDs prevent duplicate records on repeated runs. Existing records are left unchanged. The command refuses to run when NODE_ENV is production.
 
 ## Better Auth in persistent mode
 
@@ -78,8 +78,8 @@ Prefix every route listed below with /api. GET /api/health checks connectivity t
 - GET /me returns the current authenticated profile, including `image` and `hasPassword`.
 - PATCH /me accepts `name` (1–120 characters after trimming) and/or `avatarUploadId`. Supply an owned avatar upload UUID to replace the image or null to remove it. Omit the field to keep the current image. The session selects the account.
 - POST /auth/change-password accepts `currentPassword`, `newPassword` (8–128 characters) and `revokeOtherSessions`. The settings page sends true and keeps the refreshed session cookie. Google-only accounts manage passwords with Google.
-- GET /artworks?q=sun&category=Oil&offset=0 returns up to 40 results. GET /artworks/:id returns one listing. Both are public.
-- Artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. The server resolves the image URL from that upload. Owners and admins can DELETE /artworks/:id.
+- GET /artworks?q=sun&category=Oil&page=1 returns items, total, page and pageSize (12). Search matches title or artist. Optional artist UUID, minPrice and maxPrice (inclusive USD cents), and sort (newest, price_asc, price_desc) refine results. Omitting page returns an array with X-Total-Count and supports legacy offset. GET /artworks/:id returns one listing. Both are public.
+- Verified artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. On creation stock defaults to one. Supply a positive integer price in USD cents. The server takes the artist from the session and the image URL from the artist's upload. POST rejects extra fields and returns 201 with the saved listing and its Location. Owners and admins can DELETE /artworks/:id to archive the listing. GET /me/artworks lists active works for the signed-in artist. GET /artists/:id exposes public artist data. GET /discovery returns the latest six works, three artists ranked by seeded sales on active works and category names. Apply migration 0006_discovery before starting this version.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
 
 ## Image uploads

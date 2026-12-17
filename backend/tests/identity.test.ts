@@ -537,7 +537,7 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
   await source.close();
   const pg = new PGlite({ loadDataDir: backup });
   assert.deepEqual(await snapshot(pg), before);
-  await pg.exec(migration("0005_account_cutover"));
+  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery"));
   assert.deepEqual(await snapshot(pg), before);
   const { db, request, resets, verificationLink, base } = await setupIdentity(
     t,
@@ -736,6 +736,14 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
     description: "",
   };
   assert.equal((await request("/artworks", other, body)).status, 404);
+  assert.equal((await request("/artworks", buyer, body)).status, 403);
+  assert.equal((await request("/artworks", {}, body)).status, 401);
+  for (const invalid of [
+    {artistId: "other"}, {imageUrl: url}, {title: "  "}, {category: ""},
+    {priceCents: 1.25}, {priceCents: 2147483648}, {description:"a".repeat(5001)},
+  ]) {
+    assert.equal((await request("/artworks",artist,{...body,...invalid})).status,400);
+  }
   assert.equal(
     (await request("/artworks", artist, { ...body, uploadId: avatar.uploadId }))
       .status,
@@ -745,9 +753,22 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
     (await request("/artworks", artist, { ...body, priceCents: -1 })).status,
     400,
   );
-  const created = await request("/artworks", artist, body);
+  assert.equal(await db.prisma.artwork.count(), 0);
+  const created = await request("/artworks", artist, {
+    ...body, stock: undefined, title: "  Print  ", description:"  Block print  ", priceCents: 2901,
+  });
   assert.equal(created.status, 201);
   const row = await created.json();
+  assert.equal(created.headers.get("location"),"/api/artworks/"+row.id);
+  assert.equal(row.price_cents,2901);
+  assert.equal(row.currency,"USD");
+  assert.equal(row.title,"Print");
+  assert.equal(row.description,"Block print");
+  assert.equal(row.stock,1);
+  assert.equal(row.artist,(await (await request("/me",artist)).json()).id);
+  const catalog=await (await request("/artworks")).json();
+  assert.equal(catalog[0].id,row.id);
+  assert.equal(catalog[0].price_cents,2901);
   assert.equal(row.image_url, url);
   assert.equal(row.upload_id, uploadId);
   assert.equal(
@@ -758,6 +779,13 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
     (await request("/artworks/" + row.id, other, body, "PUT")).status,
     404,
   );
+  const path="/artworks/"+row.id;
+  assert.equal((await request(path,other,undefined,"DELETE")).status,404);
+  assert.equal((await (await request("/me/artworks",artist)).json())[0].id,row.id);
+  assert.equal((await request(path,artist,undefined,"DELETE")).status,204);
+  assert.equal((await request(path)).status,404);
+  assert.equal((await request(path,artist,body,"PUT")).status,404);
+  assert.deepEqual(await (await request("/me/artworks",artist)).json(),[]);
   assert.equal(calls, 3);
   for (const format of ["jpeg", "webp"] as const) {
     const converted = await sharp(png).toFormat(format).toBuffer();

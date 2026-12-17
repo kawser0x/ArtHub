@@ -31,6 +31,8 @@ model User {
 }
 
 model Artwork {
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
+  seededSales Int @default(0) @map("seeded_sales")
   id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   artistId    String     @map("artist") @db.Uuid
   artist      User       @relation(fields: [artistId], references: [id], onDelete: NoAction, onUpdate: NoAction)

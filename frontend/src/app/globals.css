@@ -118,3 +118,62 @@ article p {
     font-size: 16px;
   }
 }
+.market-panel {
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--ah-line);
+  background: var(--ah-surface);
+  border-radius: 16px;
+}
+.market label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.market :is(input:not([type="file"], [type="hidden"]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--ah-outline);
+  border-radius: 8px;
+  background: var(--ah-surface);
+  font: inherit;
+  font-weight: 400;
+}
+.market button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.works {
+  width: 100%;
+  text-align: left;
+}
+.works :is(td, th) {
+  padding: 12px;
+  border-bottom: 1px solid var(--ah-line);
+  overflow-wrap: anywhere;
+}
+.works td:last-child {
+  white-space: nowrap;
+}
+.wrap.info:has(.market) {
+  max-width: 1080px;
+}
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+@media (min-width: 1024px) {
+  .catalog-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+}

@@ -18,14 +18,26 @@ export const listing = z.object({
   stock: z.number().int().min(0).max(1000000),
 });
 
-export const catalog = z.object({
-  q: z.string().max(120).default(""),
-  category: label.optional(),
-  offset: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().nonnegative())
-    .optional()
-    .default(0),
+// New originals start with one available copy unless the artist supplies stock.
+export const publication = listing.strict().extend({
+  description: listing.shape.description.trim(),
+  stock: listing.shape.stock.default(1),
 });
+
+const integer = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().int().min(0).max(2147483647));
+export const catalog = z
+  .object({
+    q: z.string().trim().max(120).default(""),
+    category: label.optional(),
+    artist: resourceId.optional(),
+    minPrice: integer.default(0),
+    maxPrice: integer.default(2147483647),
+    sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+    page: integer.pipe(z.number().min(1)).optional(),
+    offset: integer.default(0),
+  })
+  .refine((v) => v.minPrice <= v.maxPrice);

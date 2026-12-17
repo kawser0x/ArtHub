@@ -48,10 +48,10 @@ try {
     status: "ok",
   });
   const data = await (await fetch(base + "/api/artworks")).json();
-  assert.equal(data.length, 4);
+  assert.equal(data.length, 6);
   for (const art of data)
     assert.equal((await fetch(base + art.image_url)).status, 200);
-  console.log("Home, proxied health, catalog and four artwork assets passed.");
+  console.log("Home, proxied health, catalog and six artwork assets passed.");
 } finally {
   for (const child of children) child.kill();
 }

@@ -49,7 +49,7 @@ try {
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.getByRole("searchbox").focus();
     await press("Tab");
-    await focused("footer a");
+    await focused('input[name="category"]');
     console.log(width, "keyboard navigation passed");
   }
   const hrefs = await page

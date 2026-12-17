@@ -5,7 +5,7 @@ import { dashboardFor } from "../../components/layout/navigation";
 import type { Profile } from "../../features/profile/api";
 
 // Only forward Better Auth's signed session to the configured private API.
-async function sessionProfile() {
+export async function sessionProfile() {
   const jar = await cookies();
   const token =
     jar.get("__Secure-better-auth.session_token") ??

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import Gallery from "../../components/Gallery";
+import Discovery from "../../components/Discovery";
 
 export default function Home() {
   return (
@@ -33,7 +33,7 @@ export default function Home() {
           </figcaption>
         </figure>
       </section>
-      <Gallery />
+      <Discovery />
     </>
   );
 }
