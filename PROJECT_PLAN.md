@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Say `do step 15` to build the artwork publishing form.
+**Next action** — Step 21 — agree on purchase rules.
 
 ## How to work through the plan
 
@@ -154,41 +154,55 @@ The original API is preserved in `prototype/` (86b7d10). Express runs on port 40
 
 ## Artwork publishing and discovery
 
-- [ ] **Step 15 — Publish an artwork** · `API+WEB`
+Steps 15–20 · Implementation commit 1207825. Passed `npm --prefix backend test`, `npm --prefix frontend test`, both lint scripts, `npm --prefix frontend run build`, `npm --prefix frontend run test:uploads` and `node scripts/smoke.mjs`. Chrome used an isolated database and simulated email and image hosting.
+
+- [x] **Step 15 — Publish an artwork** · `API+WEB`
 
   Create the artist-only listing endpoint and TSX form with title, description, price, category and upload.
 
   **Acceptance check** — A verified artist publishes a listing with the correct price in cents. A buyer cannot publish.
 
-- [ ] **Step 16 — Manage artist listings** · `API+WEB`
+  Verified in 1207825 · Artist published $29.01 as 2901 cents. Buyer rejected.
+
+- [x] **Step 16 — Manage artist listings** · `API+WEB`
 
   Add the owner's table, prefilled edit page and confirmed removal. Hide removed listings and preserve history.
 
   **Acceptance check** — A second artist cannot edit or delete the work. Canceling deletion leaves it visible.
 
-- [ ] **Step 17 — Catalog queries** · `API`
+  Verified in 1207825 · Owner edit, cancel and archive passed. Other artists denied.
+
+- [x] **Step 17 — Catalog queries** · `API`
 
   Implement title and artist search, category and price bounds, newest and price sorting, stable pagination and total count.
 
   **Acceptance check** — Thirteen fixtures return pages of twelve and one. Reject reversed price bounds.
 
-- [ ] **Step 18 — Browse artworks** · `WEB+WEB`
+  Verified in 1207825 · 13 results split 12 + 1. Search, price range, ordering and invalid bounds passed.
+
+- [x] **Step 18 — Browse artworks** · `WEB+WEB`
 
   Build /browse with URL-backed filters and pagination. Add the responsive grid and loading, empty and retry states.
 
   **Acceptance check** — Filters survive reload and reset the page. Verify two, three and four columns at the planned breakpoints.
 
-- [ ] **Step 19 — Artwork details and artist pages** · `API+WEB`
+  Verified in 1207825 · Filters survived reload and reset pagination. Chrome grid verified at 375, 640, 800, 1024 and 1280 px.
+
+- [x] **Step 19 — Artwork details and artist pages** · `API+WEB`
 
   Expose public artist data and build /artworks/[id] and /artists/[id]. Include image, description, category, date, price and owner controls.
 
   **Acceptance check** — A guest can follow an artist link. Missing works show 404 and private account fields stay hidden.
 
-- [ ] **Step 20 — Homepage discovery** · `API+WEB`
+  Verified in 1207825 · Guest artist navigation, private-field exclusion and archived detail 404 passed.
+
+- [x] **Step 20 — Homepage discovery** · `API+WEB`
 
   Build the discovery endpoint, hero, six featured works, top three artists by sales and linked categories. Use seeded sales until real purchases are available.
 
   **Acceptance check** — Check ranking against fixture totals and verify category links open filtered results.
+
+  Verified in 1207825 · Six featured works, seeded ranking 18/10/7 and filtered category navigation passed.
 
 ## Payments and comments
 
