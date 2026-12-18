@@ -179,7 +179,7 @@ When removing an artwork, mark it hidden and create an outbox job in one Postgre
 4. Verify the webhook and validate order identity, payment status, amount and currency. Deduplicate events and record the purchase, transaction and consumed hold atomically. Repeated delivery must never create another purchase.
 5. The checkout return page reads the saved status. A redirect alone cannot confirm a purchase. The worker reconciles abandoned sessions and delayed events.
 
-Free allows 3 purchases, Pro allows 9 at $9.99/month and Premium allows unlimited purchases at $19.99/month. The counting window and repeat sale policy remain open in the [delivery plan](PROJECT_PLAN.md). Keep these decisions in the quota and availability services.
+Free allows 3 purchases, Pro allows 9 at $9.99/month and Premium allows unlimited purchases at $19.99/month. Use individual billing cycles. Free uses the account anniversary. Originals sell once per listing and prints sell up to stock. See the [contract](backend/docs/openapi.yaml). Keep these decisions in the quota and availability services.
 
 ### Subscription changes
 

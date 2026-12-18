@@ -21,6 +21,7 @@ export const listing = z.object({
 // New originals start with one available copy unless the artist supplies stock.
 export const publication = listing.strict().extend({
   description: listing.shape.description.trim(),
+  isPrint: z.boolean().optional(),
   stock: listing.shape.stock.default(1),
 });
 

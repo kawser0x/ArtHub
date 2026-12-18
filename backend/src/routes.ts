@@ -1,3 +1,5 @@
+import { paymentRoutes } from "./modules/payments/routes.js";
+import type { Payments } from "./modules/payments/stripe.js";
 import { Router, type RequestHandler } from "express";
 import { createAuthorize } from "./middleware/authorize.js";
 import { fail } from "./middleware/errors.js";
@@ -16,6 +18,7 @@ export type Query = (
 export type Authorize = (...roles: Role[]) => RequestHandler;
 export type Dependencies = {
   imageHost?: ImageHost;
+  payments?: Payments;
   identity?: Identity;
   query: Query;
   checkDatabase: () => Promise<void>;
@@ -34,5 +37,6 @@ export function apiRouter(deps: Dependencies) {
   artworkRoutes(app, deps.query, authorize);
   uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);
+  paymentRoutes(app, authorize, deps.payments);
   return app;
 }

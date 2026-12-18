@@ -12,7 +12,7 @@ for (const u of studios)
   );
 for (const a of artworks)
   await db.query(
-    "INSERT INTO artworks(id,artist,title,category,description,image_url,price_cents,stock,seeded_sales) VALUES ($1,$2,$3,$4,$3,$5,$6,1,$7)",
+    "INSERT INTO artworks(id,artist,title,category,description,image_url,price_cents,stock,seeded_sales,is_print) VALUES ($1,$2,$3,$4,$3,$5,$6,1,$7,true)",
     [
       a.id,
       a.artistId,

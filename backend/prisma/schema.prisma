@@ -31,6 +31,9 @@ model User {
 }
 
 model Artwork {
+  isPrint Boolean @default(false) @map("is_print")
+  soldOriginal Boolean @default(false) @map("sold_original")
+  held Int @default(0)
   removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
   seededSales Int @default(0) @map("seeded_sales")
   id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -142,4 +145,56 @@ model Jwks {
   crv        String?
 
   @@map("jwks")
+}
+
+model CheckoutHold {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ buyer String @db.Uuid
+ artwork String? @db.Uuid
+ plan String?
+ requestKey String @map("request_key")
+ amount Int
+ label String
+ sessionId String? @unique @map("session_id")
+ url String?
+ status String @default("pending")
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ expiresAt DateTime @default(dbgenerated("date_trunc('second',now()) + interval '35 minutes'")) @map("expires_at") @db.Timestamptz(6)
+ @@unique([buyer,requestKey])
+ @@index([artwork,status],map:"hold_art")
+ @@map("checkout_holds")
+}
+model Purchase {
+ id String @id @db.Uuid
+ buyer String @db.Uuid
+ artwork String @db.Uuid
+ purchasedAt DateTime @default(now()) @map("purchased_at") @db.Timestamptz(6)
+ reservedAt DateTime @map("reserved_at") @db.Timestamptz(6)
+ @@index([buyer,reservedAt],map:"buyer_window")
+ @@map("purchases")
+}
+model Subscription {
+ buyer String @id @db.Uuid
+ customer String @unique
+ providerId String @unique @map("provider_id")
+ plan String
+ status String
+ periodStart DateTime @map("period_start") @db.Timestamptz(6)
+ periodEnd DateTime @map("period_end") @db.Timestamptz(6)
+ cancelPending Boolean @default(false) @map("cancel_pending")
+ @@map("subscriptions")
+}
+model PaymentTransaction {
+ paymentId String @id @map("payment_id")
+ buyer String @db.Uuid
+ purchase String? @unique @db.Uuid
+ amount Int
+ currency String
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ @@map("payment_transactions")
+}
+model ProcessedEvent {
+ id String @id
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ @@map("processed_events")
 }

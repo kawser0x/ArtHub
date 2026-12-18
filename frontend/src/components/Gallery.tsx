@@ -10,6 +10,7 @@ export type Artwork = {
   artist: string;
   category: string;
   stock: number;
+  is_print?: boolean;
   created_at: string;
   upload_id?: string;
   id: string;

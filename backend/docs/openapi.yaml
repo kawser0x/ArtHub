@@ -4,9 +4,75 @@ info:
   version: 1.0.0
   description: >-
     Current API. JSON input limit 32 KiB. Unknown routes return 404 NOT_FOUND. Verification resends and reset requests share a five-request limit per IP per 15 minutes.
+    A buyer has an individual monthly allowance. Free uses account creation time in UTC, clamping the anniversary day to the last day of short months. Pro and Premium use Stripe item period boundaries. Start inclusive, end exclusive. A Jan 31 2026 12:00 UTC Free account resets Feb 28 12:00 UTC and Mar 31 12:00 UTC. A Pro period from May 12 09:30 UTC to June 12 09:30 UTC resets exactly at the latter instant on paid renewal.
+    Each reservation counts in its starting period, including when payment arrives later. Free has 3 slots, Pro 9 at USD 9.99/month and Premium unlimited at USD 19.99/month. Two purchases and one active hold leave Free 0 and Pro 6. Expiration restores one. Failed renewal or effective cancellation falls back to the Free anniversary and counts purchases and holds in that window. Scheduled cancellation keeps the paid tier until period end.
+    Originals sell once per listing. Prints (isPrint true at publication) sell one copy per checkout up to stock. A buyer cannot buy their own work. Concurrent attempts for the last unit or allowance yield one reservation and one HTTP 409. Holds last 35 minutes and release on confirmed Stripe expiration or confirmed absence. Reuse the same Idempotency-Key on retry. A redirect never grants entitlement.
 servers:
   - url: /api
 paths:
+  /checkout:
+    post:
+      summary: Reserve one artwork at its stored USD price for a verified buyer
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [artworkId]
+              properties:
+                artworkId: {type: string, format: uuid}
+      responses:
+        '200': {description: Checkout ID with status and amount in cents plus pending Stripe URL and expiresAt}
+        '409': {description: Unavailable work or allowance or conflicting key}
+        '503': {description: Billing unavailable}
+  /checkout/{id}:
+    get:
+      summary: Read own checkout state
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Pending or paid or expired checkout}
+        '404': {description: Unknown checkout for this buyer}
+  /webhooks/stripe:
+    post:
+      summary: Process a Stripe event over the unmodified request bytes
+      parameters:
+        - {name: Stripe-Signature, in: header, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Handled or duplicate or irrelevant event}
+        '400': {description: Invalid signature}
+  /me/subscription:
+    get:
+      summary: Current buyer plan and billing window
+      responses:
+        '200': {description: Plan with used and held counts and remaining allowance (null means unlimited)}
+  /subscriptions/checkout:
+    post:
+      summary: Select a paid plan with configured Stripe prices
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [plan]
+              properties:
+                plan: {type: string, enum: [pro, premium]}
+      responses:
+        '200': {description: Plan checkout}
+        '409': {description: Subscription exists or checkout pending}
+  /subscriptions/portal:
+    post:
+      summary: Open Stripe billing portal for current buyer with empty JSON object
+      responses:
+        '200': {description: Stripe portal URL}
   /auth/sign-in/social:
     post:
       summary: Start Google sign-in when configured
@@ -913,6 +979,9 @@ components:
         description:
           type: string
           maxLength: 5000
+        isPrint:
+          type: boolean
+          description: Set on creation. Originals have at most one copy. Edition is immutable.
         uploadId:
           type: string
           format: uuid

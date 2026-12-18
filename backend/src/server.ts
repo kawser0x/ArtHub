@@ -1,3 +1,4 @@
+import { configured } from "./modules/payments/stripe.js";
 import { createApp } from "./app.js";
 import { imgbb } from "./integrations/imgbb.js";
 import { serverEnv } from "./config/env.js";
@@ -33,14 +34,32 @@ const identity = createIdentity(db.prisma, {
     await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));
   },
 });
+const payments = configured(db.pool, env.BETTER_AUTH_URL, process.env);
+let running = false;
+async function reconcile() {
+  if (!payments || running) return;
+  running = true;
+  try {
+    await payments.reconcile();
+  } catch {
+    console.warn("Payment sync deferred");
+  } finally {
+    running = false;
+  }
+}
+const timer = setInterval(reconcile, 60000);
+timer.unref();
+void reconcile();
 const server = createApp(
   (sql, args) => db.pool.query(sql, args),
   db.check,
   identity,
   env.IMGBB_API_KEY ? imgbb(env.IMGBB_API_KEY) : undefined,
+  payments,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {
+  clearInterval(timer);
   server.close(async () => {
     await db.close();
   });

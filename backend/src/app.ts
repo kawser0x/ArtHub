@@ -1,3 +1,5 @@
+import { webhook } from "./modules/payments/routes.js";
+import type { Payments } from "./modules/payments/stripe.js";
 import express from "express";
 import type { ImageHost } from "./integrations/imgbb.js";
 import { randomUUID } from "node:crypto";
@@ -14,6 +16,7 @@ export function createApp(
   },
   identity?: Identity,
   imageHost?: ImageHost,
+  payments?: Payments,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -22,6 +25,12 @@ export function createApp(
     res.set("X-Request-Id", res.locals.requestId);
     next();
   });
+  if (payments)
+    app.post(
+      "/api/webhooks/stripe",
+      express.raw({ type: "application/json", limit: "1mb" }),
+      webhook(payments),
+    );
   if (identity) {
     // Better Auth consumes the original request stream, before express.json.
     if (identity.googleEnabled) {
@@ -56,7 +65,7 @@ export function createApp(
   app.use(
     "/api",
     express.json({ limit: httpConfig.bodyLimit, strict: false }),
-    apiRouter({ query, checkDatabase, identity, imageHost }),
+    apiRouter({ query, checkDatabase, identity, imageHost, payments }),
   );
   app.use(notFound);
   app.use(errors);

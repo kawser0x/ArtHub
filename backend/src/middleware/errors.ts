@@ -2,6 +2,14 @@ import type { ErrorRequestHandler, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 
 const failures = {
+  BILLING_UNAVAILABLE: [
+    503,
+    "Billing is unavailable. Retry with the same key.",
+  ],
+  CHECKOUT_CONFLICT: [
+    409,
+    "Check availability, remaining allowance and outstanding checkouts.",
+  ],
   INVALID_JSON: [400, "Provide valid JSON."],
   INVALID_INPUT: [400, "Check the request parameters and fields."],
   MULTIPART_REQUIRED: [415, "Send a multipart image and purpose."],

@@ -19,6 +19,11 @@ export default async function DashboardEntry({
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
       {role === "artist" && <Studio />}
+      {role === "user" && (
+        <Link className="ah-button mb-6" href="/dashboard/subscription">
+          Plans &amp; billing
+        </Link>
+      )}
       <div className="flex flex-wrap gap-4">
         <Link className="ah-button" href="/dashboard/profile">
           Profile settings

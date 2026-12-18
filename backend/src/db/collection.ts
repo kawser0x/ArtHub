@@ -24,6 +24,7 @@ export const artworks = prints.map(
     artistId: studios[studio].id,
     priceCents,
     stock: 1,
+    isPrint: true,
     description: title,
     category,
     seededSales,

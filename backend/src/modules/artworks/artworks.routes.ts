@@ -21,11 +21,14 @@ export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
     ];
   };
   app.post("/artworks", authorize("artist"), requireJson, async (req, res) => {
+    const data = publication.parse(req.body);
+    if (data.isPrint === false && data.stock > 1)
+      return fail(res, "INVALID_INPUT");
     const { rows } = await query(
-      `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist)
-       SELECT $1,$2,$3,url,id,$5,$6,owner_id FROM uploads
+      `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist,is_print)
+       SELECT $1,$2,$3,url,id,$5,$6,owner_id,$8 FROM uploads
        WHERE id=$4 AND owner_id=$7 AND purpose='artwork' RETURNING *`,
-      [...values(publication.parse(req.body)), res.locals.user.id],
+      [...values(data), res.locals.user.id, data.isPrint ?? data.stock > 1],
     );
     if (!rows.length) return fail(res, "NOT_FOUND");
     res
@@ -41,7 +44,7 @@ export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
       const { rows } = await query(
         `UPDATE artworks a SET title=$1,category=$2,description=$3,image_url=u.url,
          upload_id=u.id,price_cents=$5,stock=$6,updated_at=now() FROM uploads u
-         WHERE a.removed_at IS NULL AND a.artist=$7 AND a.id=$8 AND u.id=$4 AND u.owner_id=a.artist
+         WHERE a.held=0 AND NOT a.sold_original AND (a.is_print OR $6<=1) AND a.removed_at IS NULL AND a.artist=$7 AND a.id=$8 AND u.id=$4 AND u.owner_id=a.artist
          AND u.purpose='artwork' RETURNING a.*`,
         [
           ...values(listing.parse(req.body)),
@@ -59,7 +62,7 @@ export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
     async (req, res) => {
       const { id, role } = res.locals.user;
       const { rows } = await query(
-        "UPDATE artworks SET removed_at=now(),updated_at=now() WHERE removed_at IS NULL AND id=$1 AND (artist=$2 OR $3::boolean) RETURNING id",
+        "UPDATE artworks SET removed_at=now(),updated_at=now() WHERE held=0 AND removed_at IS NULL AND id=$1 AND (artist=$2 OR $3::boolean) RETURNING id",
         [resourceId.parse(req.params.id), id, role === "admin"],
       );
       if (rows.length) res.sendStatus(204);

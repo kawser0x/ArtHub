@@ -88,6 +88,18 @@ Set `IMGBB_API_KEY` in backend/.env and restart the persistent API. Keep this ke
 
 Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` of `avatar` or `artwork`. Only verified artists can upload artwork. All verified roles can upload an avatar. Each user can make 15 requests per minute. Static JPEG, PNG and WebP files are limited to 5 MiB before and after re-encoding and 24 megapixels. The server removes metadata and returns `{uploadId, purpose, url}`. Keep the ID for retries. Artwork writes require an owned artwork upload ID in place of the old imageUrl field.
 
+## Stripe and billing
+
+Apply 0007_payments with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
+
+Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.
+
+Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid and invoice.payment_failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
+
+See docs/openapi.yaml for limits and boundary examples. Send a unique Idempotency-Key per action and reuse it on retry. Plan selection lives at /dashboard/subscription. Artwork checkout pages are Step 26.
+
+Run npm test in backend for isolated ledger and signature tests. After both builds, run node tests/e2e/billing.mjs from frontend. Tests simulate Stripe responses. Before rollout exercise both plans, portal, payment and webhook forwarding against a Stripe sandbox.
+
 ## Remaining PDF scope
 
-The frontend lives in ../frontend. Deployment, Stripe checkout, orders, receipts, reviews and dashboard analytics remain pending.
+The frontend lives in ../frontend. Deployment, buyer artwork checkout pages, receipts, reviews and dashboard analytics remain pending.

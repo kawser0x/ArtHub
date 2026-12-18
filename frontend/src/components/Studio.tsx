@@ -40,6 +40,7 @@ export function Remove({ item, done }: { item: Artwork; done?: () => void }) {
   );
 }
 function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
+  const [isPrint, setPrint] = useState(item?.is_print ?? false);
   const [pending, setPending] = useState(false);
   const [upload, setUpload] = useState(item?.upload_id);
   const [busy, setBusy] = useState(false);
@@ -68,6 +69,7 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
           category: text("category"),
           priceCents,
           stock: Number(text("stock")),
+          ...(!item ? { isPrint } : {}),
           uploadId: upload,
         }),
       });
@@ -121,6 +123,17 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
               defaultValue={item?.description}
             />
           </label>
+          <label>
+            Edition
+            <select
+              disabled={!!item}
+              value={isPrint ? "print" : "original"}
+              onChange={(e) => setPrint(e.target.value === "print")}
+            >
+              <option value="original">Original · one sale</option>
+              <option value="print">Print · multiple copies</option>
+            </select>
+          </label>
           <div className="grid grid-cols-2 gap-4">
             <label>
               Price (USD)
@@ -140,7 +153,7 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
                 required
                 type="number"
                 min="0"
-                max="1000000"
+                max={isPrint ? "1000000" : "1"}
                 name="stock"
                 defaultValue={item?.stock ?? 1}
               />

@@ -1,0 +1,266 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import Stripe from "stripe";
+import { Pool } from "pg";
+import { applyLocalSchema } from "../src/db/local-schema.js";
+import { createApp } from "../src/app.js";
+import type { Identity } from "../src/auth/better-auth.js";
+import { Payments } from "../src/modules/payments/stripe.js";
+import { reserve, freeCycle } from "../src/modules/payments/ledger.js";
+
+test("free anniversaries clamp and recover the original date", () => {
+  const anchor = new Date("2024-01-31T12:00:00Z");
+  const dates = (when: string) =>
+    freeCycle(anchor, new Date(when)).map((d) => d.toISOString());
+  assert.equal(dates("2024-02-29T11:59:59Z")[1], "2024-02-29T12:00:00.000Z");
+  assert.deepEqual(dates("2024-02-29T12:00:00Z"), [
+    "2024-02-29T12:00:00.000Z",
+    "2024-03-31T12:00:00.000Z",
+  ]);
+});
+test("checkout races, signed webhook rollback, reconciliation and subscriptions", async (t) => {
+  const pg = new PGlite();
+  await applyLocalSchema(pg);
+  const socket = new PGLiteSocketServer({
+    db: pg,
+    host: "127.0.0.1",
+    port: 0,
+    maxConnections: 8,
+  });
+  await socket.start();
+  const pool = new Pool({
+    connectionString:
+      "postgresql://postgres@" + socket.getServerConn() + "/postgres",
+    max: 4,
+  });
+  const stripe = new Stripe("sk_test_fixture");
+  const secret = "whsec_fixture";
+  const svc = new Payments(pool, stripe, "https://example.org", secret, {
+    pro: "price_pro",
+    premium: "price_premium",
+  });
+  const {
+    rows: [a, b, c],
+  } = await pool.query(
+    "INSERT INTO users(name,email,role,email_verified) VALUES ('A','a@test.org','buyer',true),('B','b@test.org','buyer',true),('C','c@test.org','artist',true) RETURNING id",
+  );
+  const {
+    rows: [original, print, self],
+  } = await pool.query(
+    "INSERT INTO artworks(artist,title,description,category,image_url,price_cents,stock,is_print) VALUES ($1,'Original','','Ink','url',2901,1,false),($1,'Print','','Ink','url',2901,20,true),($2,'Self','','Ink','url',2901,1,false) RETURNING id",
+    [c.id, a.id],
+  );
+  const identity = {
+    handler: () => {},
+    consumeLink: () => {},
+    resolve: async () => a.id,
+  } as unknown as Identity;
+  const server = createApp(
+    (s, args) => pool.query(s, args),
+    undefined,
+    identity,
+    undefined,
+    svc,
+  ).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.close();
+    await pool.end();
+    await socket.stop();
+    await pg.close();
+  });
+  const addr = server.address();
+  assert(addr && typeof addr === "object");
+  const base = "http://127.0.0.1:" + addr.port + "/api";
+  const post = (body: object, key = "request1", path = "/checkout") =>
+    fetch(base + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": key },
+      body: JSON.stringify(body),
+    });
+  const summary = async () => (await fetch(base + "/me/subscription")).json();
+  let calls = 0;
+  t.mock.method(
+    stripe.checkout.sessions,
+    "create",
+    async (
+      params: Stripe.Checkout.SessionCreateParams,
+      opts: { idempotencyKey: string },
+    ) => {
+      calls++;
+      assert.equal(params.metadata?.hold, opts.idempotencyKey);
+      assert.equal(params.client_reference_id, a.id);
+      if (params.mode === "payment")
+        assert.equal(params.line_items?.[0].price_data?.unit_amount, 2901);
+      else assert.equal(params.line_items?.[0].price, "price_pro");
+      return {
+        id: "cs_" + calls,
+        url: "https://checkout.stripe.com/example",
+        amount_total: params.mode === "payment" ? 2901 : 999,
+        currency: "usd",
+      };
+    },
+  );
+  const target = { artworkId: original.id };
+  assert.equal((await post({ ...target, amount: 1 })).status, 400);
+  assert.equal((await post({ artworkId: self.id })).status, 409);
+  const first = await (await post(target)).json();
+  assert.equal(first.amount, 2901);
+  assert.equal((await (await post(target)).json()).id, first.id);
+  assert.equal(calls, 1);
+  assert.equal(await reserve(pool, b.id, "compete1", target), null);
+  const session = {
+    id: "cs_1",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    payment_intent: "pi_1",
+    currency: "usd",
+    amount_total: 2901,
+    metadata: { buyer: a.id, hold: first.id },
+    client_reference_id: a.id,
+  };
+  async function send(
+    object: object,
+    id = "evt_paid",
+    valid = true,
+    type = "checkout.session.completed",
+  ) {
+    const payload = JSON.stringify({ type, id, data: { object } });
+    const signature = stripe.webhooks.generateTestHeaderString({
+      payload,
+      secret: valid ? secret : "wrong",
+    });
+    return (
+      await fetch(base + "/webhooks/stripe", {
+        method: "POST",
+        headers: {
+          "stripe-signature": signature,
+          "content-type": "application/json",
+        },
+        body: payload,
+      })
+    ).status;
+  }
+  assert.equal(await send(session, "invalid", false), 400);
+  assert.equal(await send({ ...session, currency: "eur" }), 500);
+  assert.equal(await send({ ...session, amount_total: 1 }), 500);
+  await pool.query(
+    "ALTER TABLE payment_transactions ADD CONSTRAINT crash CHECK(false)",
+  );
+  assert.equal(await send(session), 500);
+  assert.equal((await pool.query("SELECT * FROM purchases")).rowCount, 0);
+  await pool.query("ALTER TABLE payment_transactions DROP CONSTRAINT crash");
+  assert.equal(await send(session), 200);
+  assert.equal(await send(session), 200);
+  assert.equal(await send(session, "evt_duplicate"), 200);
+  assert.equal(
+    (await pool.query("SELECT * FROM payment_transactions")).rowCount,
+    1,
+  );
+  assert.equal((await pool.query("SELECT * FROM purchases")).rowCount, 1);
+  assert.equal((await post(target, "request2")).status, 409);
+  const other = { artworkId: print.id };
+  const hold = await (await post(other, "request3")).json();
+  const races = await Promise.all(
+    ["request4", "request5"].map((k) => reserve(pool, a.id, k, other)),
+  );
+  assert.equal(races.filter(Boolean).length, 1);
+  assert.equal((await summary()).remaining, 0);
+  t.mock.method(stripe.checkout.sessions, "retrieve", async (id: string) =>
+    id === "cs_2"
+      ? {
+          ...session,
+          id,
+          status: "expired",
+          payment_status: "unpaid",
+          metadata: { buyer: a.id, hold: hold.id },
+        }
+      : { status: "open" },
+  );
+  await svc.reconcile();
+  assert.equal((await summary()).remaining, 1);
+  const last = await pool.query(
+    "UPDATE artworks SET stock=held+1 WHERE id=$1 RETURNING id",
+    [print.id],
+  );
+  assert(last.rowCount);
+  const claims = await Promise.all(
+    [a, b].map((u) => reserve(pool, u.id, "lastslot", other)),
+  );
+  assert.equal(claims.filter(Boolean).length, 1);
+  const pro = await (
+    await post({ plan: "pro" }, "plan_pro", "/subscriptions/checkout")
+  ).json();
+  const now = Math.floor(Date.now() / 1000);
+  const sub = {
+    metadata: { buyer: a.id },
+    customer: "cus_1",
+    status: "active",
+    cancel_at_period_end: false,
+    items: {
+      data: [
+        {
+          quantity: 1,
+          price: {
+            id: "price_pro",
+            currency: "usd",
+            unit_amount: 999,
+            recurring: { interval: "month", interval_count: 1 },
+          },
+          current_period_start: now - 100,
+          current_period_end: now + 300,
+        },
+      ],
+    },
+    latest_invoice: {
+      id: "in1",
+      status: "paid",
+      amount_paid: 999,
+      currency: "usd",
+    },
+  };
+  t.mock.method(stripe.subscriptions, "retrieve", async () => sub);
+  assert.equal(
+    await send(
+      {
+        ...session,
+        id: "cs_" + calls,
+        metadata: { buyer: a.id, hold: pro.id },
+        mode: "subscription",
+        subscription: "sub1",
+        amount_total: 999,
+      },
+      "evt_pro",
+    ),
+    200,
+  );
+  assert.equal((await summary()).limit, 9);
+  sub.latest_invoice.id = "in2";
+  sub.items.data[0].current_period_end += 300;
+  await svc.refresh("sub1", "renew");
+  await svc.refresh("sub1", "renew");
+  assert.equal(
+    (await pool.query("SELECT * FROM payment_transactions")).rowCount,
+    3,
+  );
+  sub.status = "past_due";
+  await svc.refresh("sub1", "fail");
+  assert.equal((await summary()).limit, 3);
+  sub.status = "active";
+  sub.cancel_at_period_end = true;
+  await svc.refresh("sub1", "scheduled");
+  assert.equal((await summary()).cancelPending, true);
+  sub.items.data[0].price.id = "price_premium";
+  sub.items.data[0].price.unit_amount = 1999;
+  sub.latest_invoice.id = "in3";
+  sub.latest_invoice.amount_paid = 1999;
+  await svc.refresh("sub1", "upgraded");
+  assert.equal((await summary()).remaining, null);
+  sub.status = "canceled";
+  await svc.refresh("sub1", "cancel");
+  assert.equal((await summary()).plan, "free");
+});

@@ -4,7 +4,7 @@ import { catalog, resourceId } from "../../middleware/validate.js";
 import { fail } from "../../middleware/errors.js";
 
 const fields =
-  "a.id,a.artist,a.title,a.description,a.category,a.price_cents,a.stock,a.image_url,a.created_at,u.name AS artist_name";
+  "a.id,a.artist,a.title,a.description,a.category,a.price_cents,a.stock,a.is_print,a.image_url,a.created_at,u.name AS artist_name";
 const source =
   " FROM artworks a JOIN users u ON u.id=a.artist WHERE a.removed_at IS NULL";
 const newest = "a.created_at DESC,a.id";
