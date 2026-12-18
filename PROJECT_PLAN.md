@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Step 26 — buyer purchase flow.
+**Next action** — Step 31 — admin user management.
 
 ## How to work through the plan
 
@@ -248,37 +248,49 @@ Steps 21–25 · Implementation commit 165f6d2. Both builds, lint and tests pass
 
   Verified locally · Renewal, failed billing, cancellation, Premium and Chrome retry checks passed.
 
-- [ ] **Step 26 — Purchase flow** · `WEB`
+Steps 26–30 · Implementation commit 149aff3. Both packages passed lint, build and tests. Additional checks passed via node scripts/smoke.mjs, backend/tests/comments.mongo.mjs and frontend/tests/e2e/{marketplace,uploads}.mjs run from their respective package directories. Stripe sandbox verification remains pending.
+
+- [x] **Step 26 — Purchase flow** · `WEB`
 
   Add Buy Now, order summary, checkout redirect and return or cancellation pages. Read payment status from the API.
 
   **Acceptance check** — A redirect alone cannot show a paid order. Test pending, confirmed, canceled and retry states.
 
-- [ ] **Step 27 — MongoDB comments** · `API`
+  Verified locally · Chrome verified retry, cancel, pending and API-confirmed payment with simulated provider responses.
+
+- [x] **Step 27 — MongoDB comments** · `API`
 
   Configure MongoDB, index artwork and creation time, and store PostgreSQL UUID references. Add retryable cleanup for removed artwork.
 
   **Acceptance check** — Removing a listing hides comments even during an outage. A retry completes cleanup safely.
 
-- [ ] **Step 28 — Buyer comments** · `API+WEB`
+  Verified locally · Disposable MongoDB 7.0.14 and PGlite verified compound index, visibility during a simulated outage and repeated cleanup.
+
+- [x] **Step 28 — Buyer comments** · `API+WEB`
 
   Check completed purchases in PostgreSQL. Add comment listing, create, edit and delete controls on artwork details.
 
   **Acceptance check** — Only purchasers can post and only authors can edit or remove their comments.
 
+  Verified locally · MongoDB integration verified purchase and ownership restrictions. Chrome verified create, edit and delete controls.
+
 ## Dashboards and quality
 
-- [ ] **Step 29 — Buyer dashboard** · `API+WEB`
+- [x] **Step 29 — Buyer dashboard** · `API+WEB`
 
   Build /dashboard/user with purchases, gallery, quota usage, subscription status and profile links.
 
   **Acceptance check** — A completed purchase appears once with the correct amount. Buyers only see their own history.
 
-- [ ] **Step 30 — Artist dashboard** · `API+WEB`
+  Verified locally · Buyer history returned one paid order for 2901 cents after duplicate delivery. A second buyer saw nothing.
+
+- [x] **Step 30 — Artist dashboard** · `API+WEB`
 
   Build /dashboard/artist with owned listings, sales history, buyer names and earnings.
 
   **Acceptance check** — Compare totals against paid transactions and exclude other artists' sales.
+
+  Verified locally · Sales showed the correct buyer and gross amount, excluded subscriptions and returned zero for another artist.
 
 - [ ] **Step 31 — Admin user management** · `API+WEB`
 
