@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Step 31 — admin user management.
+**Next action** — Steps 36 and 37 are optional. Step 38 begins the remaining release work.
 
 ## How to work through the plan
 
@@ -292,35 +292,47 @@ Steps 26–30 · Implementation commit 149aff3. Both packages passed lint, build
 
   Verified locally · Sales showed the correct buyer and gross amount, excluded subscriptions and returned zero for another artist.
 
-- [ ] **Step 31 — Admin user management** · `API+WEB`
+Steps 31–35 · Implementation commit 507f5d9. Both builds, lint and tests passed. Additional checks passed via node scripts/smoke.mjs, node tests/comments.mongo.mjs from backend, and node tests/e2e/accessibility.mjs and node tests/e2e/uploads.mjs from frontend.
+
+- [x] **Step 31 — Admin user management** · `API+WEB`
 
   Add the admin user table, role changes, confirmation dialog and audit records.
 
   **Acceptance check** — Non-admin requests fail. Role changes take effect immediately and preserve admin access.
 
-- [ ] **Step 32 — Admin moderation and transactions** · `API+WEB`
+  Verified locally · Verified access denial, immediate role changes, self-protection, dialog cancellation and audit entries.
+
+- [x] **Step 32 — Admin moderation and transactions** · `API+WEB`
 
   Add listing removal and a transaction table for subscriptions and artwork purchases.
 
   **Acceptance check** — Removing a listing preserves past payments. Verify filters, transaction IDs and dates.
 
-- [ ] **Step 33 — Analytics** · `API+WEB`
+  Verified locally · Verified UTC dates, payment IDs, types and preserved payments after moderation.
+
+- [x] **Step 33 — Analytics** · `API+WEB`
 
   Build /dashboard/admin with user and artist counts, sold works, revenue, sales trends and category charts. Connect discovery ranking to paid sales.
 
   **Acceptance check** — Compare chart and homepage results with known paid orders and expose accessible table equivalents.
 
-- [ ] **Step 34 — Loading and recovery** · `WEB`
+  Verified locally · Compared 2901 artwork cents and 6898 gross cents with paid fixtures. Charts include native data tables.
+
+- [x] **Step 34 — Loading and recovery** · `WEB`
 
   Add global loading, route skeletons, error boundaries, toasts, empty states and custom 404 pages.
 
   **Acceptance check** — Simulate slow requests, failed APIs and invalid URLs. Each screen offers a useful recovery action.
 
-- [ ] **Step 35 — Responsive accessibility review** · `WEB`
+  Verified locally · Chrome covered pending analytics, failed API recovery, status feedback and custom missing pages. Archived artwork returns HTTP 404.
+
+- [x] **Step 35 — Responsive accessibility review** · `WEB`
 
   Check all roles against theme.md. Fix focus order, contrast, reduced motion, zoom and narrow layouts.
 
   **Acceptance check** — Complete the main journeys by keyboard at 200% zoom and check 320, 390, 768 and 1440 px layouts.
+
+  Verified locally · Chrome exercised buyer, artist and admin keyboard flows at 200% CSS zoom plus 320, 390, 768 and 1440 px widths, sampled text contrast and reduced motion.
 
 ## Optional features and release
 
