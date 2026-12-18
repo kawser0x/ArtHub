@@ -53,10 +53,11 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     "INSERT INTO artworks(artist,title,description,category,image_url,price_cents,stock,is_print) VALUES ($1,'Original','','Ink','url',2901,1,false),($1,'Print','','Ink','url',2901,20,true),($2,'Self','','Ink','url',2901,1,false) RETURNING id",
     [c.id, a.id],
   );
+  let viewer = a.id;
   const identity = {
     handler: () => {},
     consumeLink: () => {},
-    resolve: async () => a.id,
+    resolve: async () => viewer,
   } as unknown as Identity;
   const server = createApp(
     (s, args) => pool.query(s, args),
@@ -263,4 +264,27 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   sub.status = "canceled";
   await svc.refresh("sub1", "cancel");
   assert.equal((await summary()).plan, "free");
+  const history = async (path: string) =>
+    await (await fetch(base + "/me/" + path)).json();
+  const purchases = await history("purchases");
+  assert.equal(purchases.items.length, 1);
+  assert.equal(purchases.totalCents, 2901);
+  assert.equal(purchases.items[0].title, "Original");
+  viewer = b.id;
+  assert.equal((await history("purchases")).items.length, 0);
+  assert.equal((await fetch(base + "/checkout/" + first.id)).status, 404);
+  assert.equal((await fetch(base + "/me/sales")).status, 403);
+  viewer = c.id;
+  const sales = await history("sales");
+  assert.equal(sales.totalCents, 2901);
+  assert.equal(sales.items[0].counterpart, "A");
+  assert.equal(sales.items.length, 1);
+  const {
+    rows: [another],
+  } = await pool.query(
+    "INSERT INTO users(name,email,role,email_verified) VALUES ('D','d@test.org','artist',true) RETURNING id",
+  );
+  viewer = another.id;
+  assert.deepEqual(await history("sales"), { items: [], totalCents: 0 });
+  viewer = a.id;
 });

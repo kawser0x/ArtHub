@@ -10,6 +10,55 @@ info:
 servers:
   - url: /api
 paths:
+  /me/purchases:
+    get:
+      summary: Verified buyer purchase history, newest first
+      responses:
+        '200': {description: Paid items and totalCents for this buyer. Counterpart is the artist name.}
+  /me/sales:
+    get:
+      summary: Verified artist sales history, newest first
+      responses:
+        '200': {description: Paid items and gross totalCents for this artist. Counterpart is the buyer name.}
+  /artworks/{id}/comments:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Latest visible buyer comments with viewer purchase and authorship flags
+      parameters:
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200': {description: Up to 20 items plus more and purchased flags}
+        '404': {description: Missing or archived artwork}
+        '503': {description: Comments unavailable}
+    post:
+      summary: Post as a verified purchaser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentInput'}
+      responses:
+        '201': {description: Comment posted}
+        '403': {description: Purchase required}
+  /comments/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      summary: Edit own comment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentInput'}
+      responses:
+        '204': {description: Updated}
+        '404': {description: No visible comment by this buyer}
+    delete:
+      summary: Delete own comment
+      responses:
+        '204': {description: Deleted}
+        '404': {description: No visible comment by this buyer}
   /checkout:
     post:
       summary: Reserve one artwork at its stored USD price for a verified buyer
@@ -890,6 +939,12 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    CommentInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: {type: string, minLength: 1, maxLength: 2000}
     Health:
       type: object
       properties:

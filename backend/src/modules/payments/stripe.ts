@@ -31,7 +31,7 @@ export class Payments {
   async start(h: Hold) {
     if (h.session_id || h.status !== "pending") return h;
     const metadata = { hold: h.id, buyer: h.buyer };
-    const path = h.plan ? "/dashboard/subscription" : "/dashboard/user";
+    const path = h.plan ? "/dashboard/subscription" : "/checkout";
     const line = h.plan
       ? { price: this.ids[h.plan] }
       : {
@@ -50,8 +50,13 @@ export class Payments {
         ...(h.plan ? { subscription_data: { metadata } } : {}),
         line_items: [{ quantity: 1, ...line }],
         expires_at: Math.floor(h.expires_at.getTime() / 1000),
-        success_url: this.base + path + "?checkout=" + h.id,
-        cancel_url: this.base + path + "?cancel=" + h.id,
+        success_url:
+          this.base +
+          path +
+          (h.plan ? "?checkout=" : "/return?checkout=") +
+          h.id,
+        cancel_url:
+          this.base + path + (h.plan ? "?cancel=" : "/cancel?checkout=") + h.id,
       },
       { idempotencyKey: h.id },
     );
@@ -179,7 +184,7 @@ export class Payments {
           [h.artwork],
         );
         await db.query(
-          "INSERT INTO purchases(id,buyer,artwork,reserved_at) SELECT id,buyer,artwork,created_at FROM checkout_holds WHERE id=$1",
+          "INSERT INTO purchases(id,buyer,artwork,reserved_at,artist,image_url) SELECT h.id,h.buyer,h.artwork,h.created_at,a.artist,a.image_url FROM checkout_holds h JOIN artworks a ON a.id=h.artwork WHERE h.id=$1",
           [h.id],
         );
         await db.query(

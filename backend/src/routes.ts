@@ -1,3 +1,6 @@
+import { commentRoutes, type Comments } from "./modules/comments.js";
+import { reports } from "./modules/reports.js";
+import type { Pool } from "pg";
 import { paymentRoutes } from "./modules/payments/routes.js";
 import type { Payments } from "./modules/payments/stripe.js";
 import { Router, type RequestHandler } from "express";
@@ -19,6 +22,8 @@ export type Authorize = (...roles: Role[]) => RequestHandler;
 export type Dependencies = {
   imageHost?: ImageHost;
   payments?: Payments;
+  comments?: Comments;
+  pool?: Pool;
   identity?: Identity;
   query: Query;
   checkDatabase: () => Promise<void>;
@@ -37,6 +42,8 @@ export function apiRouter(deps: Dependencies) {
   artworkRoutes(app, deps.query, authorize);
   uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);
-  paymentRoutes(app, authorize, deps.payments);
+  paymentRoutes(app, authorize, deps.payments, deps.pool);
+  reports(app, deps.query, authorize);
+  commentRoutes(app, deps, authorize);
   return app;
 }

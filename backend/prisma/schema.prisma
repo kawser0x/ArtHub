@@ -164,7 +164,15 @@ model CheckoutHold {
  @@index([artwork,status],map:"hold_art")
  @@map("checkout_holds")
 }
+model CommentCleanup {
+ artwork String @id @db.Uuid
+ queuedAt DateTime @default(now()) @map("queued_at") @db.Timestamptz(6)
+ @@map("comment_cleanup")
+}
 model Purchase {
+ artist String @db.Uuid
+ imageUrl String @map("image_url")
+ @@index([artist,purchasedAt],map:"purchases_artist")
  id String @id @db.Uuid
  buyer String @db.Uuid
  artwork String @db.Uuid

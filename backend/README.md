@@ -90,16 +90,24 @@ Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` 
 
 ## Stripe and billing
 
-Apply 0007_payments with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
+Apply migrations through 0008_marketplace with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
 
 Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.
 
 Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid and invoice.payment_failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
 
-See docs/openapi.yaml for limits and boundary examples. Send a unique Idempotency-Key per action and reuse it on retry. Plan selection lives at /dashboard/subscription. Artwork checkout pages are Step 26.
+See docs/openapi.yaml for limits and boundary examples. Send a unique Idempotency-Key per action and reuse it on retry. Plan selection lives at /dashboard/subscription. Buy Now opens an order summary. /checkout/return and /checkout/cancel query the private checkout endpoint. Leaving Stripe allows resuming the hold until it expires.
 
 Run npm test in backend for isolated ledger and signature tests. After both builds, run node tests/e2e/billing.mjs from frontend. Tests simulate Stripe responses. Before rollout exercise both plans, portal, payment and webhook forwarding against a Stripe sandbox.
 
+## Comments and reports
+
+Set MONGODB_URI and MONGODB_DB together in backend/.env for the comments collection. The database user needs index creation and read/write permissions. Without MongoDB, comments return 503 and the rest of the marketplace remains available. PostgreSQL is authoritative for listing visibility, purchase eligibility and identity. A trigger queues cleanup on archive. The worker creates the compound index and retries cleanup every 30 seconds.
+
+GET /api/me/purchases and /api/me/sales read paid artwork transactions for the signed-in buyer or artist. Artist totals are gross USD cents before fees. The checkout label and paid amount are retained across listing edits. Image and artist snapshots for orders predating migration 0008 are backfilled from the current listing. Archived works remain in history.
+
+Run node tests/comments.mongo.mjs from backend after building. It uses a disposable loopback MongoDB and may download the database binary. Run node tests/e2e/marketplace.mjs from frontend after both builds for Chrome checks using simulated checkout, purchase and comment responses.
+
 ## Remaining PDF scope
 
-The frontend lives in ../frontend. Deployment, buyer artwork checkout pages, receipts, reviews and dashboard analytics remain pending.
+The frontend lives in ../frontend. Deployment, receipts, reviews and dashboard analytics remain pending.

@@ -20,7 +20,11 @@ export type Artwork = {
   price_cents: number;
   description: string;
 };
-export function ArtworkImage({ item }: { item: Artwork }) {
+export function ArtworkImage({
+  item,
+}: {
+  item: Pick<Artwork, "title" | "image_url">;
+}) {
   const [failed, setFailed] = useState(false);
   const src = item.image_url;
   if (failed || (!/^\/art\/[\w-]+\.svg$/.test(src) && !hostedImage(src)))

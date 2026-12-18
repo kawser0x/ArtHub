@@ -25,6 +25,8 @@ export function webhook(service: Payments): RequestHandler {
 function view(h: Hold) {
   return {
     id: h.id,
+    artworkId: h.artwork,
+    title: h.label,
     status: h.status,
     amount: h.amount,
     currency: "usd",
@@ -36,6 +38,7 @@ export function paymentRoutes(
   app: Router,
   auth: Authorize,
   service?: Payments,
+  pool = service?.pool,
 ) {
   const ready: RequestHandler = (_, res, next) => {
     res.set("Cache-Control", "private, no-store");
@@ -43,10 +46,10 @@ export function paymentRoutes(
     next();
   };
   const buyer = auth("buyer");
-  app.get("/me/subscription", buyer, ready, async (_, res) => {
-    res.json(
-      await atomic(service!.pool, (db) => allowance(db, res.locals.user.id)),
-    );
+  app.get("/me/subscription", buyer, async (_, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!pool) return fail(res, "BILLING_UNAVAILABLE");
+    res.json(await atomic(pool, (db) => allowance(db, res.locals.user.id)));
   });
   app.post(
     "/subscriptions/portal",

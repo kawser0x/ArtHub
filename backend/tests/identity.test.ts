@@ -537,7 +537,7 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
   await source.close();
   const pg = new PGlite({ loadDataDir: backup });
   assert.deepEqual(await snapshot(pg), before);
-  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery")); await pg.exec(migration("0007_payments"));
+  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery")); await pg.exec(migration("0007_payments")); await pg.exec(migration("0008_marketplace"));
   assert.deepEqual(await snapshot(pg), before);
   const { db, request, resets, verificationLink, base } = await setupIdentity(
     t,

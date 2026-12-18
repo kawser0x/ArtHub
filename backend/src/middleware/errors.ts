@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 
 const failures = {
+  COMMENTS_UNAVAILABLE: [503, "Comments are temporarily unavailable."],
   BILLING_UNAVAILABLE: [
     503,
     "Billing is unavailable. Retry with the same key.",
@@ -43,6 +44,7 @@ export function fail(res: Response, code: keyof typeof failures) {
 export const notFound: RequestHandler = (_, res) => fail(res, "NOT_FOUND");
 export const errors: ErrorRequestHandler = (err, _, res, next) => {
   if (res.headersSent) return next(err);
+  if (err?.name?.startsWith("Mongo")) return fail(res, "COMMENTS_UNAVAILABLE");
   if (err instanceof ZodError || err instanceof URIError)
     return fail(res, "INVALID_INPUT");
   if (err?.type === "entity.parse.failed") return fail(res, "INVALID_JSON");

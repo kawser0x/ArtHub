@@ -1,3 +1,4 @@
+import { mongo, cleanup, indexComments } from "./modules/comments.js";
 import { configured } from "./modules/payments/stripe.js";
 import { createApp } from "./app.js";
 import { imgbb } from "./integrations/imgbb.js";
@@ -34,6 +35,27 @@ const identity = createIdentity(db.prisma, {
     await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));
   },
 });
+const comments = mongo(db.pool, process.env);
+let cleaning = false,
+  indexed = false;
+async function syncComments() {
+  if (!comments || cleaning) return;
+  cleaning = true;
+  try {
+    if (!indexed) {
+      await indexComments(comments);
+      indexed = true;
+    }
+    await cleanup(comments);
+  } catch {
+    console.warn("Comment maintenance deferred");
+  } finally {
+    cleaning = false;
+  }
+}
+const maintenance = setInterval(syncComments, 30000);
+maintenance.unref();
+void syncComments();
 const payments = configured(db.pool, env.BETTER_AUTH_URL, process.env);
 let running = false;
 async function reconcile() {
@@ -56,11 +78,15 @@ const server = createApp(
   identity,
   env.IMGBB_API_KEY ? imgbb(env.IMGBB_API_KEY) : undefined,
   payments,
+  comments,
+  db.pool,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {
   clearInterval(timer);
+  clearInterval(maintenance);
   server.close(async () => {
+    await comments?.client.close();
     await db.close();
   });
 }

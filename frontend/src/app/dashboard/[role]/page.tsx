@@ -1,3 +1,4 @@
+import History from "../../../components/History";
 import Studio from "../../../components/Studio";
 import SessionUnavailable from "../../../features/auth/SessionUnavailable";
 import Link from "next/link";
@@ -18,7 +19,13 @@ export default async function DashboardEntry({
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
-      {role === "artist" && <Studio />}
+      {role === "artist" && (
+        <>
+          <Studio />
+          <History sales />
+        </>
+      )}
+      {role === "user" && <History />}
       {role === "user" && (
         <Link className="ah-button mb-6" href="/dashboard/subscription">
           Plans &amp; billing

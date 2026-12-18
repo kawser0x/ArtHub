@@ -1,3 +1,5 @@
+import type { Comments } from "./modules/comments.js";
+import type { Pool } from "pg";
 import { webhook } from "./modules/payments/routes.js";
 import type { Payments } from "./modules/payments/stripe.js";
 import express from "express";
@@ -17,6 +19,8 @@ export function createApp(
   identity?: Identity,
   imageHost?: ImageHost,
   payments?: Payments,
+  comments?: Comments,
+  pool?: Pool,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -65,7 +69,15 @@ export function createApp(
   app.use(
     "/api",
     express.json({ limit: httpConfig.bodyLimit, strict: false }),
-    apiRouter({ query, checkDatabase, identity, imageHost, payments }),
+    apiRouter({
+      query,
+      checkDatabase,
+      identity,
+      imageHost,
+      payments,
+      comments,
+      pool,
+    }),
   );
   app.use(notFound);
   app.use(errors);
