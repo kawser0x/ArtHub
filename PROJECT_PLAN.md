@@ -1,6 +1,6 @@
 # ArtHub development plan
 
-**Next action** — Step 21 — agree on purchase rules.
+**Next action** — Step 26 — buyer purchase flow.
 
 ## How to work through the plan
 
@@ -206,35 +206,47 @@ Steps 15–20 · Implementation commit 1207825. Passed `npm --prefix backend tes
 
 ## Payments and comments
 
-- [ ] **Step 21 — Purchase rules** · `OPS`
+Steps 21–25 · Implementation commit 165f6d2. Both builds, lint and tests passed, plus node scripts/smoke.mjs and frontend Chrome checks tests/e2e/billing.mjs and tests/e2e/uploads.mjs. Stripe network calls simulated. Sandbox credentials and provider verification still needed before deployment.
+
+- [x] **Step 21 — Purchase rules** · `OPS`
 
   Confirm the quota reset period and whether an original can sell repeatedly. Record both decisions and examples in the API contract.
 
   **Acceptance check** — Document boundary dates, remaining allowance and the outcome of simultaneous attempts for the last available work.
 
-- [ ] **Step 22 — Payment data and reservations** · `API+API`
+  Verified locally · Individual billing cycles and single-sale originals confirmed. Boundary examples in backend/docs/openapi.yaml.
+
+- [x] **Step 22 — Payment data and reservations** · `API+API`
 
   Add purchases, subscriptions, transactions, checkout holds and processed-event migrations. Implement atomic quota and availability checks.
 
   **Acceptance check** — Two concurrent requests cannot claim the same last slot. Expired holds release capacity.
 
-- [ ] **Step 23 — Stripe artwork checkout** · `API`
+  Verified locally · Last unit, allowance races and provider-confirmed expiration passed.
+
+- [x] **Step 23 — Stripe artwork checkout** · `API`
 
   Create checkout sessions from server prices and authenticated buyer IDs. Reject self-purchases and reuse request keys on retries.
 
   **Acceptance check** — A test checkout uses the stored amount. Tampered prices, unavailable items and duplicate requests are handled correctly.
 
-- [ ] **Step 24 — Stripe webhook processing** · `API+API`
+  Verified locally · Stored prices, self-purchase denial, retries and tamper checks passed with simulated Stripe responses.
+
+- [x] **Step 24 — Stripe webhook processing** · `API+API`
 
   Check raw signatures, amounts and currency. Persist completed purchases and transactions atomically. Add reconciliation for delayed events.
 
   **Acceptance check** — Replay signed events and simulate a crash. Confirm one paid purchase and one transaction per payment.
 
-- [ ] **Step 25 — Subscription plans** · `API+WEB`
+  Verified locally · SDK-signed webhook replay, forced database rollback and reconciliation passed.
+
+- [x] **Step 25 — Subscription plans** · `API+WEB`
 
   Implement Free with 3 purchases, Pro with 9 at $9.99/month and unlimited Premium at $19.99/month. Add plan selection and billing updates.
 
   **Acceptance check** — Check renewal, cancellation, failed payments and quota boundaries using the rules from Step 21.
+
+  Verified locally · Renewal, failed billing, cancellation, Premium and Chrome retry checks passed.
 
 - [ ] **Step 26 — Purchase flow** · `WEB`
 
