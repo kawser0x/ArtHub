@@ -56,7 +56,7 @@ test("purchase and author checks, outage and cleanup", async (t) => {
     [a.id, art.id],
   );
   await q(
-    "INSERT INTO purchases(id,buyer,artist,artwork,image_url,reserved_at) VALUES($1,$2,$3,$4,'url',now())",
+    "INSERT INTO purchases(id,buyer,artist,artwork,image_url,reserved_at,category) VALUES($1,$2,$3,$4,'url',now(),'Ink')",
     [order.id, a.id, c.id, art.id],
   );
   await q(

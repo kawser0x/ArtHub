@@ -3,6 +3,7 @@
 @import "../styles/tokens.css";
 @import "../styles/controls.css";
 @import "../styles/layout.css";
+@import "../styles/admin.css";
 
 body {
   font:

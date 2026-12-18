@@ -184,7 +184,7 @@ export class Payments {
           [h.artwork],
         );
         await db.query(
-          "INSERT INTO purchases(id,buyer,artwork,reserved_at,artist,image_url) SELECT h.id,h.buyer,h.artwork,h.created_at,a.artist,a.image_url FROM checkout_holds h JOIN artworks a ON a.id=h.artwork WHERE h.id=$1",
+          "INSERT INTO purchases(id,buyer,artwork,reserved_at,artist,image_url,category) SELECT h.id,h.buyer,h.artwork,h.created_at,a.artist,a.image_url,a.category FROM checkout_holds h JOIN artworks a ON a.id=h.artwork WHERE h.id=$1",
           [h.id],
         );
         await db.query(

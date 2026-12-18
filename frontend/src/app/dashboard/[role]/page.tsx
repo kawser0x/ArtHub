@@ -1,3 +1,4 @@
+import Admin from "../../../components/Admin";
 import History from "../../../components/History";
 import Studio from "../../../components/Studio";
 import SessionUnavailable from "../../../features/auth/SessionUnavailable";
@@ -19,6 +20,7 @@ export default async function DashboardEntry({
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
+      {role === "admin" && <Admin />}
       {role === "artist" && (
         <>
           <Studio />

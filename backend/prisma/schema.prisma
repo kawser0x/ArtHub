@@ -170,6 +170,7 @@ model CommentCleanup {
  @@map("comment_cleanup")
 }
 model Purchase {
+ category String
  artist String @db.Uuid
  imageUrl String @map("image_url")
  @@index([artist,purchasedAt],map:"purchases_artist")
@@ -193,6 +194,7 @@ model Subscription {
  @@map("subscriptions")
 }
 model PaymentTransaction {
+ @@index([createdAt,paymentId],map:"payment_time")
  paymentId String @id @map("payment_id")
  buyer String @db.Uuid
  purchase String? @unique @db.Uuid
@@ -205,4 +207,16 @@ model ProcessedEvent {
  id String @id
  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
  @@map("processed_events")
+}
+
+model AdminAudit {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ actor String @db.Uuid
+ action String
+ target String @db.Uuid
+ previous String
+ currentValue String @map("current_value")
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ @@index([createdAt,id],map:"audit_time")
+ @@map("admin_audit")
 }

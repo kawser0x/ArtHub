@@ -68,7 +68,7 @@ test("Prisma and the SQL routes share a fresh PostgreSQL database", async (t) =>
   const discovery = await (await get("discovery")).json();
   assert.deepEqual(
     discovery.artists.map((a: { sales: number }) => a.sales),
-    [18, 10, 7],
+    [],
   );
   assert.equal(discovery.featured.length, 6);
   const artist = await (await get("artists/" + initial[0].artistId)).json();

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { notify } from "./Toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArtworkImage, type Artwork } from "./Gallery";
@@ -221,6 +222,7 @@ export default function Studio({ editId }: { editId?: string }) {
   }, [attempt]);
   function reload(message: string) {
     setNotice(message);
+    if (message) notify(message);
     setRows(undefined);
     setFailed(false);
     setAttempt((n) => n + 1);
@@ -300,6 +302,7 @@ export default function Studio({ editId }: { editId?: string }) {
                       done={() => {
                         setRows((list) => list?.filter((x) => x.id !== a.id));
                         setNotice("Artwork removed.");
+                        notify("Artwork removed.");
                       }}
                     />
                   </td>

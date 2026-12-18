@@ -10,6 +10,69 @@ info:
 servers:
   - url: /api
 paths:
+  /admin/users:
+    get:
+      summary: Admin account directory, searchable by name or email
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Up to 20 accounts with role and verification status, viewer ID and more flag}
+        '403': {description: Admin required}
+  /admin/users/{id}/role:
+    patch:
+      summary: Change another verified account role and record the previous and new values atomically
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Role'}
+      responses:
+        '200': {description: User ID and new role}
+        '404': {description: No eligible change}
+  /admin/artworks:
+    get:
+      summary: List active listings with artist names and holds
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Up to 20 listings with more flag}
+  /admin/artworks/{id}:
+    delete:
+      summary: Archive a listing without pending holds and record moderation
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Archived with payments preserved}
+        '404': {description: Listing unavailable}
+  /admin/transactions:
+    get:
+      summary: Paid transactions with inclusive UTC dates
+      parameters:
+        - {name: q, in: query, description: Payment ID or buyer name, schema: {type: string, maxLength: 120}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+        - {name: kind, in: query, schema: {type: string, enum: [artwork, subscription]}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Up to 20 transactions with amount in USD cents and more flag}
+        '400': {description: Invalid date range or query}
+  /admin/analytics:
+    get:
+      summary: Platform counts, gross revenue, monthly and category artwork sales
+      responses:
+        '200': {description: All-time counts and USD cents with month and category series}
+  /admin/audit:
+    get:
+      summary: Role and archive events searchable by admin email or target ID
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 120}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Up to 20 changes, newest first}
   /me/purchases:
     get:
       summary: Verified buyer purchase history, newest first
@@ -492,7 +555,7 @@ paths:
           description: Artist unavailable
   /discovery:
     get:
-      summary: Six latest listings, top three artists by seeded sales and categories
+      summary: Six latest listings, up to three artists ranked by paid sales and categories
       responses:
         '200':
           description: Object with featured, artists and categories arrays

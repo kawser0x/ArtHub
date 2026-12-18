@@ -1,0 +1,197 @@
+.wrap.info:has(.admin) {
+  max-width: 1280px;
+}
+.admin,
+.admin *,
+.works,
+.ah-confirm {
+  overflow-wrap: anywhere;
+}
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+.admin-filters label {
+  flex: 1 1 150px;
+}
+.admin select {
+  min-height: 44px;
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-outline);
+  border-radius: 8px;
+  padding: 8px;
+}
+.admin .market-panel,
+.admin-filters > * {
+  min-width: 0;
+}
+.admin summary {
+  color: var(--ah-primary);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.track {
+  background: var(--ah-subtle);
+  border-radius: 8px;
+  margin-top: 4px;
+}
+.track div {
+  background: var(--ah-primary);
+  height: 12px;
+  border-radius: 8px;
+}
+.table-scroll {
+  overflow: auto;
+  max-width: 100%;
+  padding: 6px;
+}
+.works {
+  font-variant-numeric: tabular-nums;
+  background: var(--ah-surface);
+}
+.works thead,
+.works tbody tr:hover {
+  background: var(--ah-subtle);
+}
+.works td:has(strong),
+.works th:last-child:not(:first-child) {
+  text-align: right;
+}
+.admin .works td:last-child {
+  white-space: normal;
+}
+.admin .works select {
+  max-width: 100%;
+}
+.admin .works th[scope="row"] {
+  font-weight: 500;
+}
+.works :is(a, button) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.toast:not(:empty) {
+  position: fixed;
+  bottom: 16px;
+  right: 4%;
+  max-width: 92%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 50;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--ah-success-soft);
+  color: var(--ah-success);
+  border: 1px solid currentColor;
+  box-shadow: 0 4px 20px #0001;
+}
+.toast button {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+}
+.skeleton {
+  padding: 22px 0;
+}
+.skeleton i {
+  display: block;
+  height: 28px;
+  margin-top: 14px;
+  background: var(--ah-subtle);
+  border-radius: 8px;
+}
+.skeleton i:first-child {
+  width: 48%;
+  height: 44px;
+}
+.skeleton i:last-child {
+  width: 75%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i {
+    animation: breathe 1.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (max-width: 639px) {
+  .admin .works {
+    min-width: 560px;
+  }
+  .admin .works tr > :first-child {
+    position: sticky;
+    left: 0;
+    width: min(32vw, 145px);
+    background: var(--ah-subtle);
+    z-index: 1;
+  }
+  .admin details .works {
+    min-width: 0;
+  }
+  .works :is(th, td) {
+    padding: 8px;
+    font-size: 14px;
+  }
+  .works td:last-child {
+    white-space: normal;
+  }
+  .wrap.info h1 {
+    font-size: clamp(30px, 9vw, 42px);
+  }
+  .admin nav button {
+    padding-inline: 12px;
+  }
+  .market-panel,
+  fieldset,
+  .hero > * {
+    min-width: 0;
+  }
+}
+.wrap :is(h1, h2, h3, p, figcaption),
+.ah-button {
+  overflow-wrap: anywhere;
+}
+.market input::placeholder {
+  color: var(--ah-muted);
+  opacity: 1;
+}
+article a:focus-visible {
+  outline-offset: -3px;
+}
+article:focus-within {
+  outline: 3px solid var(--ah-focus);
+  outline-offset: 3px;
+}
+.market input,
+.market select {
+  min-height: 44px;
+}
+.navigation-progress {
+  position: fixed;
+  top: 0;
+  right: 4%;
+  z-index: 50;
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+  padding: 10px 20px;
+  border-radius: 0 0 12px 12px;
+  pointer-events: none;
+}

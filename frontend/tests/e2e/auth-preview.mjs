@@ -61,6 +61,9 @@ export async function authPreview(t, google, imageHost) {
     db.check,
     identity,
     imageHost,
+    undefined,
+    undefined,
+    db.pool,
   );
   const server = apiApp.listen(0, "127.0.0.1");
   t.after(async () => {

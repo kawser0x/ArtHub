@@ -1,3 +1,4 @@
+import { archive } from "../admin.js";
 import { catalogRoutes } from "./catalog.js";
 import type { Router } from "express";
 import type { Query, Authorize } from "../../routes.js";
@@ -61,9 +62,15 @@ export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
     authorize("artist", "admin"),
     async (req, res) => {
       const { id, role } = res.locals.user;
+      if (role === "admin") {
+        if (!(await archive(query, resourceId.parse(req.params.id), id)))
+          return fail(res, "NOT_FOUND");
+        res.sendStatus(204);
+        return;
+      }
       const { rows } = await query(
-        "UPDATE artworks SET removed_at=now(),updated_at=now() WHERE held=0 AND removed_at IS NULL AND id=$1 AND (artist=$2 OR $3::boolean) RETURNING id",
-        [resourceId.parse(req.params.id), id, role === "admin"],
+        "UPDATE artworks SET removed_at=now(),updated_at=now() WHERE held=0 AND removed_at IS NULL AND id=$1 AND artist=$2 RETURNING id",
+        [resourceId.parse(req.params.id), id],
       );
       if (rows.length) res.sendStatus(204);
       else fail(res, "NOT_FOUND");

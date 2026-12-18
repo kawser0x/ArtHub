@@ -1,3 +1,4 @@
+import { adminRoutes } from "./modules/admin.js";
 import { commentRoutes, type Comments } from "./modules/comments.js";
 import { reports } from "./modules/reports.js";
 import type { Pool } from "pg";
@@ -43,6 +44,7 @@ export function apiRouter(deps: Dependencies) {
   uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);
   paymentRoutes(app, authorize, deps.payments, deps.pool);
+  adminRoutes(app, deps.query, authorize);
   reports(app, deps.query, authorize);
   commentRoutes(app, deps, authorize);
   return app;

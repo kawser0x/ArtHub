@@ -40,12 +40,15 @@ export default async function Discovery() {
         ))}
       </div>
       <h2>Top artists</h2>
+      {!data.artists.length && (
+        <p>Artist rankings will appear after the first sale.</p>
+      )}
       <ol className="grid gap-4 md:grid-cols-3">
         {data.artists.map((a, i) => (
           <li key={a.id}>
             <Link className="market-panel block" href={"/artists/" + a.id}>
               <span className="eyebrow">
-                0{i + 1} · {a.sales} demo sales
+                0{i + 1} · {a.sales} {a.sales === 1 ? "sale" : "sales"}
               </span>
               <h3>{a.name}</h3>
             </Link>

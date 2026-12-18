@@ -238,6 +238,10 @@ test("only a verified first admin can bootstrap and role changes apply immediate
   assert.equal((await request("/favorites", artist.cookie)).status, 200);
   assert.equal((await request("/favorites", artist.bearer)).status, 200);
   assert.equal((await change("artist")).status, 200);
+ const audit=await (await request("/admin/audit",owner.bearer)).json();
+ assert.equal(audit.items.length,2);
+ assert.equal(audit.items[0].target,artist.id);
+ assert.equal((await request("/admin/users",artist.cookie)).status,403);
   assert.equal((await request("/favorites", artist.bearer)).status, 403);
   assert.equal((await request("/favorites", artist.cookie)).status, 403);
   assert.equal(
@@ -537,7 +541,7 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
   await source.close();
   const pg = new PGlite({ loadDataDir: backup });
   assert.deepEqual(await snapshot(pg), before);
-  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery")); await pg.exec(migration("0007_payments")); await pg.exec(migration("0008_marketplace"));
+  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery")); await pg.exec(migration("0007_payments")); await pg.exec(migration("0008_marketplace")); await pg.exec(migration("0009_admin"));
   assert.deepEqual(await snapshot(pg), before);
   const { db, request, resets, verificationLink, base } = await setupIdentity(
     t,

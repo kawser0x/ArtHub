@@ -83,7 +83,7 @@ export function catalogRoutes(app: Router, query: Query, authorize: Authorize) {
     const { rows } = await query(`
  SELECT
  COALESCE((SELECT json_agg(f) FROM (SELECT ${fields} ${source} ORDER BY ${newest} LIMIT 6) f),'[]') AS featured,
- COALESCE((SELECT json_agg(r) FROM (SELECT u.id,u.name,sum(a.seeded_sales)::int AS sales ${source} AND u.role='artist' GROUP BY u.id ORDER BY sales DESC,u.id LIMIT 3) r),'[]') AS artists,
+ COALESCE((SELECT json_agg(r) FROM (SELECT u.id,u.name,count(*)::int AS sales FROM purchases p JOIN payment_transactions t ON t.purchase=p.id JOIN checkout_holds h ON h.id=p.id AND h.status='paid' JOIN users u ON u.id=p.artist WHERE u.role='artist' AND EXISTS(SELECT 1 FROM artworks a WHERE a.artist=u.id AND a.removed_at IS NULL) GROUP BY u.id ORDER BY sales DESC,u.id LIMIT 3) r),'[]') AS artists,
  ARRAY(SELECT DISTINCT category FROM artworks WHERE removed_at IS NULL ORDER BY category) AS categories`);
     res.json(rows[0]);
   });

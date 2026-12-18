@@ -287,4 +287,58 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   viewer = another.id;
   assert.deepEqual(await history("sales"), { items: [], totalCents: 0 });
   viewer = a.id;
+  for (const route of [
+    "users",
+    "analytics",
+    "audit",
+    "transactions",
+    "artworks",
+  ])
+    assert.equal((await fetch(base + "/admin/" + route)).status, 403);
+  const {
+    rows: [admin],
+  } = await pool.query(
+    "INSERT INTO users(name,email,role,email_verified) VALUES ('Admin','admin@test.org','admin',true) RETURNING id",
+  );
+  viewer = admin.id;
+  const get = async (path: string) => {
+    const r = await fetch(base + "/" + path);
+    assert.equal(r.status, 200, path);
+    return r.json();
+  };
+  const totals = await get("admin/analytics");
+  assert.equal(totals.users, 5);
+  assert.equal(totals.artists, 2);
+  assert.equal(totals.sold, 1);
+  assert.equal(totals.artwork, 2901);
+  assert.equal(totals.revenue, 6898);
+  assert.deepEqual(totals.categories, [
+    { label: "Ink", units: 1, cents: 2901 },
+  ]);
+  assert.equal(totals.months[0].cents, 2901);
+  assert.equal((await get("discovery")).artists[0].sales, 1);
+  const payments = await get("admin/transactions?kind=artwork&q=pi_1");
+  assert.equal(payments.items[0].id, "pi_1");
+  const day = payments.items[0].created_at.slice(0, 10);
+  assert.equal(
+    (await get("admin/transactions?from=" + day + "&to=" + day)).items.length,
+    4,
+  );
+  assert.equal(
+    (await get("admin/transactions?kind=subscription")).items.length,
+    3,
+  );
+  assert.equal(
+    (await fetch(base + "/admin/transactions?from=2026-01-02&to=2026-01-01"))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await fetch(base + "/admin/artworks/" + original.id, { method: "DELETE" }))
+      .status,
+    204,
+  );
+  assert.equal((await get("admin/audit")).items[0].action, "archive");
+  assert.deepEqual(await get("admin/analytics"), totals);
+  assert.equal((await get("admin/transactions")).items.length, 4);
 });

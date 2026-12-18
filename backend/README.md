@@ -79,7 +79,7 @@ Prefix every route listed below with /api. GET /api/health checks connectivity t
 - PATCH /me accepts `name` (1–120 characters after trimming) and/or `avatarUploadId`. Supply an owned avatar upload UUID to replace the image or null to remove it. Omit the field to keep the current image. The session selects the account.
 - POST /auth/change-password accepts `currentPassword`, `newPassword` (8–128 characters) and `revokeOtherSessions`. The settings page sends true and keeps the refreshed session cookie. Google-only accounts manage passwords with Google.
 - GET /artworks?q=sun&category=Oil&page=1 returns items, total, page and pageSize (12). Search matches title or artist. Optional artist UUID, minPrice and maxPrice (inclusive USD cents), and sort (newest, price_asc, price_desc) refine results. Omitting page returns an array with X-Total-Count and supports legacy offset. GET /artworks/:id returns one listing. Both are public.
-- Verified artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. On creation stock defaults to one. Supply a positive integer price in USD cents. The server takes the artist from the session and the image URL from the artist's upload. POST rejects extra fields and returns 201 with the saved listing and its Location. Owners and admins can DELETE /artworks/:id to archive the listing. GET /me/artworks lists active works for the signed-in artist. GET /artists/:id exposes public artist data. GET /discovery returns the latest six works, three artists ranked by seeded sales on active works and category names. Apply migration 0006_discovery before starting this version.
+- Verified artists POST /artworks or PUT /artworks/:id with {"title":"Sunrise","description":"","category":"Oil","priceCents":2500,"stock":1,"uploadId":"<owned artwork upload UUID>"}. On creation stock defaults to one. Supply a positive integer price in USD cents. The server takes the artist from the session and the image URL from the artist's upload. POST rejects extra fields and returns 201 with the saved listing and its Location. Owners and admins can DELETE /artworks/:id to archive the listing. GET /me/artworks lists active works for the signed-in artist. GET /artists/:id exposes public artist data. GET /discovery returns the latest six works, up to three artists with visible work ranked by paid sales and category names. Apply all pending migrations before starting this version.
 - Buyers GET /favorites and PUT or DELETE /favorites/:id using the artwork ID.
 
 ## Image uploads
@@ -90,7 +90,7 @@ Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` 
 
 ## Stripe and billing
 
-Apply migrations through 0008_marketplace with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
+Apply migrations through 0009_admin with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
 
 Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.
 
@@ -111,3 +111,9 @@ Run node tests/comments.mongo.mjs from backend after building. It uses a disposa
 ## Remaining PDF scope
 
 The frontend lives in ../frontend. Deployment, receipts, reviews and dashboard analytics remain pending.
+
+## Administration
+
+Run npm run db:migrate through 0009_admin before starting the API. This migration backfills historical order categories from the current listing. New orders capture category at fulfillment. Sign in as a verified admin at /dashboard/admin. The API checks the current role on every protected request. Self role changes are blocked. Changes to verified accounts and administrative listing removals write to admin_audit in the same statement. Listing removal retains purchase history.
+
+Gross revenue combines paid artwork and subscription transactions in USD cents. Sales charts count paid artwork orders by UTC month and category, including archived sales. Homepage rankings use paid copies for artists with at least one public listing. Sample sales do not affect the ranking. All admin lists accept page and q, with 20 rows per page. See docs/openapi.yaml for transaction filters.
