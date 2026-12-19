@@ -25,9 +25,10 @@ export function ArtworkImage({
 }: {
   item: Pick<Artwork, "title" | "image_url">;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState({ src: "", count: 0 });
   const src = item.image_url;
-  if (failed || (!/^\/art\/[\w-]+\.svg$/.test(src) && !hostedImage(src)))
+  const attempts = failure.src === src ? failure.count : 0;
+  if (attempts > 1 || (!/^\/art\/[\w-]+\.svg$/.test(src) && !hostedImage(src)))
     return (
       <div className="grid aspect-[10/9] place-content-center bg-[var(--ah-subtle)] text-sm">
         Image unavailable
@@ -35,12 +36,13 @@ export function ArtworkImage({
     );
   return (
     <Image
+      key={attempts}
       unoptimized
       width={600}
       height={540}
       src={src}
       alt={item.title}
-      onError={() => setFailed(true)}
+      onError={() => setFailure({ src, count: attempts + 1 })}
     />
   );
 }

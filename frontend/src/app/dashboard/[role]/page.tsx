@@ -16,27 +16,25 @@ export default async function DashboardEntry({
   const dashboard = await requireDashboard("/dashboard/" + role);
   if (!dashboard) return <SessionUnavailable />;
   return (
-    <main className="wrap info">
+    <main
+      className={role === "admin" ? "wrap info" : "wrap info member-dashboard"}
+    >
       <SessionRefresh />
       <p className="eyebrow">ArtHub</p>
       <h1>{dashboard.label}</h1>
       {role === "admin" && <Admin />}
       {role === "artist" && (
-        <>
+        <History sales>
           <Studio />
-          <History sales />
-        </>
+        </History>
       )}
       {role === "user" && <History />}
-      {role === "user" && (
-        <Link className="ah-button mb-6" href="/dashboard/subscription">
-          Plans &amp; billing
-        </Link>
-      )}
-      <div className="flex flex-wrap gap-4">
-        <Link className="ah-button" href="/dashboard/profile">
-          Profile settings
-        </Link>
+      <div className="account-actions flex flex-wrap gap-4">
+        {role === "admin" && (
+          <Link className="ah-button" href="/dashboard/profile">
+            Profile settings
+          </Link>
+        )}
         <Link className="ah-button" data-tone="secondary" href="/">
           Return home
         </Link>

@@ -55,7 +55,7 @@ export function catalogRoutes(app: Router, query: Query, authorize: Authorize) {
           await query(
             "SELECT " +
               fields +
-              ",a.upload_id" +
+              ",a.upload_id,a.held,a.sold_original" +
               source +
               " AND a.artist=$1 ORDER BY " +
               newest,

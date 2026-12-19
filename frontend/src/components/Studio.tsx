@@ -92,7 +92,7 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
     }
   }
   return (
-    <form className="market market-panel" onSubmit={save}>
+    <form className="market market-panel studio-editor" onSubmit={save}>
       <h2>{item ? "Edit artwork" : "Publish an artwork"}</h2>
       <fieldset disabled={busy} className="grid gap-5 mt-6 md:grid-cols-2">
         <div className="space-y-4">
@@ -200,7 +200,10 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
 }
 export default function Studio({ editId }: { editId?: string }) {
   const router = useRouter();
-  const [rows, setRows] = useState<Artwork[]>();
+  const [rows, setRows] =
+    useState<(Artwork & { held: number; sold_original: boolean })[]>();
+  const [creating, setCreating] = useState<boolean>();
+  const [search, setSearch] = useState("");
   const [published, setPublished] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -254,63 +257,138 @@ export default function Studio({ editId }: { editId?: string }) {
       ))
     );
   }
+  const expanded = creating ?? rows?.length === 0;
+  const filtered = rows?.filter((a) =>
+    (a.title + " " + a.category)
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   return (
-    <section className="space-y-6 my-8">
-      <Editor
-        key={published}
-        onSaved={() => {
-          setPublished((n) => n + 1);
-          reload("Artwork published.");
-        }}
-      />
+    <section id="collection-panel">
+      <div className="member-heading">
+        <h2>My artworks {rows && <small>{rows.length}</small>}</h2>
+        <button
+          type="button"
+          className="ah-button"
+          aria-expanded={expanded}
+          aria-controls="new-work"
+          onClick={() => setCreating(!expanded)}
+        >
+          {expanded ? "Hide form" : "+ New artwork"}
+        </button>
+      </div>
+      <div id="new-work" hidden={!expanded}>
+        <Editor
+          key={published}
+          onSaved={() => {
+            setPublished((n) => n + 1);
+            setCreating(false);
+            setSearch("");
+            reload("Artwork published.");
+          }}
+        />
+      </div>
       {notice && <p role="status">{notice}</p>}
-      <h2>My artworks</h2>
       {status}
       {rows?.length === 0 && <p>You haven’t published any artwork yet.</p>}
       {!!rows?.length && (
-        <div className="overflow-x-auto">
-          <table className="works">
-            <thead>
-              <tr>
-                <th>Artwork</th>
-                <th>Price</th>
-                <th>Stock</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <Link className="underline" href={"/artworks/" + a.id}>
-                      {a.title}
-                    </Link>
-                  </td>
-                  <td>
-                    <Price cents={a.price_cents} />
-                  </td>
-                  <td>{a.stock}</td>
-                  <td>
-                    <Link
-                      className="underline"
-                      href={"/dashboard/artist/edit/" + a.id}
-                    >
-                      Edit
-                    </Link>{" "}
-                    <Remove
-                      item={a}
-                      done={() => {
-                        setRows((list) => list?.filter((x) => x.id !== a.id));
-                        setNotice("Artwork removed.");
-                        notify("Artwork removed.");
-                      }}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="studio-tools">
+            <input
+              type="search"
+              aria-label="Search artworks"
+              placeholder="Search title or category"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <span>
+              {rows.filter((a) => a.stock > a.held).length} available ·{" "}
+              {rows.filter((a) => a.stock === 0).length} out of stock
+            </span>
+          </div>
+          {!filtered?.length ? (
+            <p className="member-empty">No matching artwork.</p>
+          ) : (
+            <div className="member-table">
+              <table className="works">
+                <thead>
+                  <tr>
+                    <th>Artwork</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        <Link
+                          className="member-work"
+                          href={"/artworks/" + a.id}
+                        >
+                          <span aria-hidden="true">
+                            <ArtworkImage item={a} />
+                          </span>
+                          <div>
+                            {a.title}
+                            <small>
+                              {a.category} · {a.is_print ? "Print" : "Original"}
+                            </small>
+                          </div>
+                        </Link>
+                      </td>
+                      <td data-label="Price">
+                        <Price cents={a.price_cents} />
+                      </td>
+                      <td data-label="Stock">
+                        <span
+                          className="member-badge"
+                          data-muted={a.stock <= a.held}
+                        >
+                          {a.sold_original
+                            ? "Sold"
+                            : a.held
+                              ? a.held +
+                                " reserved · " +
+                                (a.stock - a.held) +
+                                " available"
+                              : a.stock
+                                ? a.stock + " in stock"
+                                : "Out of stock"}
+                        </span>
+                      </td>
+                      <td>
+                        {!a.held && !a.sold_original && (
+                          <Link
+                            className="underline"
+                            href={"/dashboard/artist/edit/" + a.id}
+                          >
+                            Edit
+                          </Link>
+                        )}{" "}
+                        {!a.held ? (
+                          <Remove
+                            item={a}
+                            done={() => {
+                              setRows((list) =>
+                                list?.filter((x) => x.id !== a.id),
+                              );
+                              setNotice("Artwork removed.");
+                              notify("Artwork removed.");
+                            }}
+                          />
+                        ) : (
+                          "Reserved"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
