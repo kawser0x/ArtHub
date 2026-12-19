@@ -5,6 +5,7 @@ import { fail } from "../../middleware/errors.js";
 import { requireJson, resourceId } from "../../middleware/validate.js";
 import { allowance, atomic, reserve, type Hold } from "./ledger.js";
 import type { Payments } from "./stripe.js";
+import { requestRefund } from "./refunds.js";
 
 export function webhook(service: Payments): RequestHandler {
   return async (req, res) => {
@@ -46,6 +47,19 @@ export function paymentRoutes(
     next();
   };
   const buyer = auth("buyer");
+  app.post(
+    "/admin/purchases/:id/refund",
+    auth("admin"),
+    ready,
+    requireJson,
+    async (req, res) => {
+      const id = resourceId.parse(req.params.id);
+      z.strictObject({}).parse(req.body);
+      const status = await requestRefund(service!, id, res.locals.user.id);
+      if (!status) return fail(res, "NOT_FOUND");
+      res.status(status === "pending" ? 202 : 200).json({ status });
+    },
+  );
   app.get("/me/subscription", buyer, async (_, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!pool) return fail(res, "BILLING_UNAVAILABLE");

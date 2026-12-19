@@ -48,6 +48,23 @@ paths:
       responses:
         '204': {description: Archived with payments preserved}
         '404': {description: Listing unavailable}
+  /admin/purchases/{id}/refund:
+    post:
+      summary: Admin full refund for one paid artwork purchase
+      description: Use the purchase UUID from Transactions. The server determines the full amount. Repeating a pending or successful request returns its status without starting another refund.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '200': {description: Refund status is succeeded or failed}
+        '202': {description: Pending confirmation from Stripe}
+        '403': {description: Admin access required}
+        '404': {description: No eligible artwork purchase}
+        '503': {description: Billing unavailable}
   /admin/transactions:
     get:
       summary: Paid transactions with inclusive UTC dates
@@ -147,7 +164,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        '200': {description: Pending or paid or expired checkout}
+        '200': {description: Pending or paid or expired or refunded checkout}
         '404': {description: Unknown checkout for this buyer}
   /webhooks/stripe:
     post:

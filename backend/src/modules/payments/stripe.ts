@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { syncRefund } from "./refunds.js";
 import type { Pool, PoolClient } from "pg";
 import { atomic, prices, type Plan, type Hold } from "./ledger.js";
 
@@ -261,6 +262,17 @@ export class Payments {
   }
   async process(e: Stripe.Event) {
     switch (e.type) {
+      case "refund.created":
+      case "refund.updated":
+      case "refund.failed": {
+        const request = e.data.object.metadata?.arthub_refund;
+        if (
+          request &&
+          /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(request)
+        )
+          await syncRefund(this, request, e.data.object.id);
+        return;
+      }
       case "checkout.session.completed":
       case "checkout.session.expired":
       case "checkout.session.async_payment_succeeded":
@@ -277,6 +289,13 @@ export class Payments {
     }
   }
   async reconcile() {
+    const pending = await this.pool.query(
+      "SELECT request_id FROM artwork_refunds WHERE status='pending'",
+    );
+    for (const row of pending.rows)
+      await syncRefund(this, row.request_id).catch(() =>
+        console.warn("Refund sync deferred"),
+      );
     const { rows } = await this.pool.query<Hold>(
       "SELECT * FROM checkout_holds WHERE status='pending' ORDER BY expires_at",
     );

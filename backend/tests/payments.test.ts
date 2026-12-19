@@ -388,4 +388,71 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal((await get("admin/audit")).items[0].action, "archive");
   assert.deepEqual(await get("admin/analytics"), totals);
   assert.equal((await get("admin/transactions")).items.length, 5);
+  const refund = () =>
+    post({}, "refund01", "/admin/purchases/" + first.id + "/refund");
+  viewer = a.id;
+  assert.equal((await refund()).status, 403);
+  viewer = admin.id;
+  assert.equal(
+    (await post({}, "refund02", "/admin/purchases/" + pro.id + "/refund"))
+      .status,
+    404,
+  );
+  let attempts = 0;
+  const result = {
+    id: "re_1",
+    amount: 2901,
+    currency: "usd",
+    payment_intent: "pi_1",
+    status: "pending",
+    metadata: {},
+  };
+  t.mock.method(
+    stripe.refunds,
+    "create",
+    async (
+      input: Stripe.RefundCreateParams,
+      options: Stripe.RequestOptions,
+    ) => {
+      assert.equal(input.amount, 2901);
+      assert.equal(input.payment_intent, "pi_1");
+      assert(input.metadata);
+      assert.equal(options.idempotencyKey, input.metadata.arthub_refund);
+      attempts++;
+      result.metadata = input.metadata!;
+      return result;
+    },
+  );
+  t.mock.method(stripe.refunds, "retrieve", async () => result);
+  const requests = await Promise.all([refund(), refund()]);
+  assert.deepEqual(
+    requests.map((r) => r.status),
+    [202, 202],
+  );
+  assert.equal(attempts, 1);
+  assert.equal((await get("admin/analytics")).sold, 1);
+  result.status = "failed";
+  assert.equal(await send(result, "evt_failed", true, "refund.failed"), 200);
+  assert.equal((await get("admin/analytics")).sold, 1);
+  result.status = "pending";
+  assert.equal((await refund()).status, 202);
+  result.status = "succeeded";
+  await Promise.all(
+    ["evt_re1", "evt_re2"].map(async (id) => {
+      assert.equal(await send(result, id, true, "refund.updated"), 200);
+    }),
+  );
+  assert.equal((await refund()).status, 200);
+  assert.equal(attempts, 2);
+  assert.equal((await get("admin/analytics")).sold, 0);
+  assert.equal((await get("admin/analytics")).revenue, 4996);
+  const restored = await pool.query(
+    "SELECT stock,sold_original FROM artworks WHERE id=$1",
+    [original.id],
+  );
+  assert.deepEqual(restored.rows, [{ stock: 1, sold_original: false }]);
+  viewer = a.id;
+  assert.equal((await summary()).used, 0);
+  assert.equal((await history("purchases")).items[0].status, "refunded");
+  assert.equal((await history("purchases")).totalCents, 0);
 });

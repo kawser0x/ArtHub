@@ -34,6 +34,8 @@ type Row = {
   price_cents: number;
   title: string;
   kind: string;
+  purchase?: string;
+  refund?: "pending" | "failed" | "succeeded";
   amount: number;
   created_at: string;
   actor: string;
@@ -124,7 +126,14 @@ function Overview({ data }: { data: Metrics }) {
 const heads = {
   users: ["Account", "Role", "Change role"],
   artworks: ["Artwork", "Artist", "Price", "Moderation"],
-  transactions: ["Transaction ID", "Type", "Buyer", "Date (UTC)", "Amount"],
+  transactions: [
+    "Transaction ID",
+    "Type",
+    "Buyer",
+    "Date (UTC)",
+    "Amount",
+    "Refund",
+  ],
   audit: ["Admin", "Action", "Target ID", "Change", "Date (UTC)"],
 };
 function RoleEditor({ row, save }: { row: Row; save: (role: string) => void }) {
@@ -260,6 +269,26 @@ function Table({
                   <td>
                     <Price cents={row.amount} />
                   </td>
+                  <td>
+                    {!row.purchase ? (
+                      "—"
+                    ) : row.refund === "succeeded" ? (
+                      "Refunded"
+                    ) : row.refund === "pending" ? (
+                      "Pending"
+                    ) : (
+                      <ConfirmDialog
+                        destructive
+                        trigger={
+                          row.refund === "failed" ? "Retry refund" : "Refund"
+                        }
+                        title="Issue full refund?"
+                        message={`Return $${(row.amount / 100).toFixed(2)} to ${row.name} for “${row.title}”? Once Stripe confirms the refund, one unit will return to stock. This cannot be undone.`}
+                        action="Issue refund"
+                        onConfirm={() => save(row.purchase!)}
+                      />
+                    )}
+                  </td>
                 </>
               ) : (
                 <>
@@ -318,6 +347,15 @@ function Panel({ tab }: { tab: Tab }) {
   }, [key, url]);
   const current = result?.key === key ? result : undefined;
   const list = current?.data as List | undefined;
+  useEffect(() => {
+    if (
+      tab !== "transactions" ||
+      !list?.items.some((row) => row.refund === "pending")
+    )
+      return;
+    const timer = setTimeout(() => update((n) => n + 1), 10000);
+    return () => clearTimeout(timer);
+  }, [tab, list]);
   function filter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const params = new URLSearchParams();
@@ -332,6 +370,25 @@ function Panel({ tab }: { tab: Tab }) {
     setSaving(true);
     setProblem("");
     try {
+      if (tab === "transactions") {
+        const res = await fetch("/api/admin/purchases/" + id + "/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!res.ok) throw Error();
+        const { status } = await res.json();
+        if (status === "failed")
+          setProblem("Refund failed. Stock has not changed.");
+        else
+          notify(
+            status === "succeeded"
+              ? "Refund issued and stock restored."
+              : "Refund pending Stripe confirmation.",
+          );
+        update((n) => n + 1);
+        return;
+      }
       const res = await fetch(
         "/api/admin/" + (role ? "users/" + id + "/role" : "artworks/" + id),
         {
@@ -347,7 +404,9 @@ function Panel({ tab }: { tab: Tab }) {
       update((n) => n + 1);
     } catch {
       setProblem(
-        "Couldn’t save. Refresh to check current access or reservations.",
+        tab === "transactions"
+          ? "Couldn’t confirm the refund. Refresh transactions to check its status."
+          : "Couldn’t save. Refresh to check current access or reservations.",
       );
     } finally {
       setSaving(false);

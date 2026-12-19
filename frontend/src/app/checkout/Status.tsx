@@ -6,7 +6,7 @@ type Order = {
   title: string;
   artworkId: string;
   amount: number;
-  status: "pending" | "paid" | "expired";
+  status: "pending" | "paid" | "expired" | "refunded";
   url: string | null;
 };
 export default function Status({
@@ -61,13 +61,15 @@ export default function Status({
           ? "Couldn’t verify payment"
           : !order
             ? "Checking payment…"
-            : paid
-              ? "Payment confirmed"
-              : !pending
-                ? "Checkout expired"
-                : cancel
-                  ? "Checkout canceled"
-                  : "Payment pending"}
+            : order.status === "refunded"
+              ? "Payment refunded"
+              : paid
+                ? "Payment confirmed"
+                : !pending
+                  ? "Checkout expired"
+                  : cancel
+                    ? "Checkout canceled"
+                    : "Payment pending"}
       </h1>
       {order && (
         <p>

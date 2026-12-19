@@ -12,6 +12,7 @@ type Row = {
   counterpart: string;
   purchased_at: string;
   visible: boolean;
+  status: "paid" | "refunded";
 };
 type Report = { items: Row[]; totalCents: number };
 type Quota = {
@@ -49,9 +50,8 @@ export default function History({ sales = false }: { sales?: boolean }) {
         });
     return () => controller.abort();
   }, [sales, version]);
-  const gallery = Array.from(
-    new Map(report?.items.map((r) => [r.artwork, r])).values(),
-  );
+  const paid = report?.items.filter((r) => r.status !== "refunded") ?? [];
+  const gallery = Array.from(new Map(paid.map((r) => [r.artwork, r])).values());
   return (
     <section className="my-8 space-y-6">
       {error && (
@@ -78,7 +78,7 @@ export default function History({ sales = false }: { sales?: boolean }) {
               <Price cents={report.totalCents} />
             </h2>
             <p>
-              {report.items.length} {sales ? "sales" : "purchases"}
+              {paid.length} {sales ? "sales" : "purchases"}
             </p>
           </div>
         )}
@@ -162,6 +162,9 @@ export default function History({ sales = false }: { sales?: boolean }) {
                     <td>{new Date(r.purchased_at).toLocaleDateString()}</td>
                     <td>
                       <Price cents={r.amount} />
+                      {r.status === "refunded" && (
+                        <span className="block text-sm">Refunded</span>
+                      )}
                     </td>
                   </tr>
                 ))}

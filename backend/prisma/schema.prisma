@@ -182,6 +182,19 @@ model Purchase {
  @@index([buyer,reservedAt],map:"buyer_window")
  @@map("purchases")
 }
+model ArtworkRefund {
+  purchase    String    @id @db.Uuid
+  actor       String    @db.Uuid
+  requestId   String    @unique @default(dbgenerated("gen_random_uuid()")) @map("request_id") @db.Uuid
+  stripeId    String?   @unique @map("stripe_id")
+  status      String    @default("pending")
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  @@index([status], map: "refund_status")
+  @@map("artwork_refunds")
+}
+
 model BillingEmail {
   invoice     String
   kind        String

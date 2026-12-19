@@ -63,7 +63,7 @@ export async function allowance(db: PoolClient, buyer: string) {
   const {
     rows: [counts],
   } = await db.query(
-    `SELECT (SELECT count(*)::int FROM purchases WHERE buyer=$1 AND reserved_at >= $2 AND reserved_at < $3) AS used,
+    `SELECT (SELECT count(*)::int FROM purchases p JOIN checkout_holds h ON h.id=p.id AND h.status='paid' WHERE p.buyer=$1 AND reserved_at >= $2 AND reserved_at < $3) AS used,
  (SELECT count(*)::int FROM checkout_holds WHERE buyer=$1 AND artwork IS NOT NULL AND status='pending' AND created_at >= $2 AND created_at < $3) AS held`,
     [buyer, start, end],
   );

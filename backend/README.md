@@ -94,7 +94,13 @@ Apply migrations through 0009_admin with npm run db:migrate before starting the 
 
 Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.
 
-Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid and invoice.payment_failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
+Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, refund.created, refund.updated and refund.failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions, refunds and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
+
+### Artwork refunds
+
+Apply migration 0011 before starting the updated server. In Admin → Transactions, check the buyer, title, payment ID and amount, then choose Refund and confirm. Each artwork checkout covers one unit. A successful full refund restores one unit, releases the purchase from its original quota window and excludes it from sales totals. Archived listings stay archived. The transaction and purchase history remain available.
+
+Use ArtHub to initiate refunds. The webhook handler matches ArtHub's request metadata. Refunds initiated independently in Stripe, partial refunds and subscription refunds are outside this workflow. For a pending request, wait for Stripe confirmation or the reconciliation worker. A failed request can be retried from Transactions.
 
 See docs/openapi.yaml for limits and boundary examples. Send a unique Idempotency-Key per action and reuse it on retry. Plan selection lives at /dashboard/subscription. Buy Now opens an order summary. /checkout/return and /checkout/cancel query the private checkout endpoint. Leaving Stripe allows resuming the hold until it expires.
 
