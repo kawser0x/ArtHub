@@ -446,6 +446,15 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal(attempts, 2);
   assert.equal((await get("admin/analytics")).sold, 0);
   assert.equal((await get("admin/analytics")).revenue, 4996);
+  const refunded = await get("admin/transactions?q=original&refund=succeeded");
+  assert.equal(refunded.items.length, 1);
+  assert.equal(refunded.items[0].purchase, first.id);
+  assert.equal(
+    (await get("admin/transactions?refund=pending")).items.length,
+    0,
+  );
+  assert.equal((await get("admin/users?role=artist")).items.length, 2);
+  assert.equal((await fetch(base + "/admin/users?role=invalid")).status, 400);
   const restored = await pool.query(
     "SELECT stock,sold_original FROM artworks WHERE id=$1",
     [original.id],

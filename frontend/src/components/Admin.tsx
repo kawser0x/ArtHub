@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import Price from "./Price";
+import { ArtworkImage } from "./Gallery";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import Skeleton from "./Skeleton";
 import { notify } from "./Toast";
@@ -14,6 +15,34 @@ const pages = {
   audit: "Audit log",
 };
 type Tab = keyof typeof pages;
+const icons = {
+  analytics: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  users:
+    "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 4a3.5 3.5 0 0 1 0 7 M18 14q4 1 4 6",
+  artworks:
+    "M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M17 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0",
+  transactions: "M3 7h18l-5-5 M21 17H3l5 5",
+  audit: "M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2",
+  artists: "M9 14 19 3q4-2 2 2L11 16 M10 15c-4-3-6 0-6 3q0 2-2 3 12 1 8-6Z",
+  refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6",
+};
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
 type Series = { label: string; units: number; cents: number };
 type Metrics = {
   users: number;
@@ -31,6 +60,9 @@ type Row = {
   email: string;
   email_verified: boolean;
   held: number;
+  stock: number;
+  is_print: boolean;
+  image_url: string;
   price_cents: number;
   title: string;
   kind: string;
@@ -58,7 +90,9 @@ function Chart({ title, rows }: { title: string; rows: Series[] }) {
             {rows.map((r) => (
               <div key={r.label}>
                 <div className="flex justify-between gap-2 flex-wrap">
-                  <span>{r.label}</span>
+                  <span>
+                    {r.label} · {r.units} sold
+                  </span>
                   <Price cents={r.cents} />
                 </div>
                 <div className="track">
@@ -97,35 +131,66 @@ function Chart({ title, rows }: { title: string; rows: Series[] }) {
   );
 }
 function Overview({ data }: { data: Metrics }) {
+  const share = data.revenue ? (100 * data.artwork) / data.revenue : 0;
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["Users", data.users],
-          ["Artists", data.artists],
-          ["Works sold", data.sold],
-          ["Gross revenue", <Price key="usd" cents={data.revenue} />],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="market-panel">
-            <p className="eyebrow">{label}</p>
-            <div className="text-3xl mt-2">{value}</div>
+      <div className="admin-stats">
+        <div className="admin-total">
+          <p>Revenue after refunds</p>
+          <Price cents={data.revenue} />
+          <small>All time · USD</small>
+        </div>
+        {(
+          [
+            ["users", "Registered users", data.users],
+            ["artists", "Artists", data.artists],
+            ["artworks", "Works sold", data.sold],
+          ] as const
+        ).map(([icon, label, value]) => (
+          <div key={icon}>
+            <span>
+              <Icon name={icon} />
+            </span>
+            <p>{label}</p>
+            <strong>{value.toLocaleString("en-US")}</strong>
           </div>
         ))}
       </div>
-      <p>
-        All time · Artwork <Price cents={data.artwork} /> · Subscriptions{" "}
-        <Price cents={data.revenue - data.artwork} />
-      </p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Chart title="Artwork sales by month (UTC)" rows={data.months} />
-        <Chart title="Artwork sales by category" rows={data.categories} />
+      <div className="admin-charts">
+        <section className="market-panel">
+          <h3>Revenue by source</h3>
+          <div
+            className="admin-ring"
+            aria-hidden="true"
+            style={{
+              background: data.revenue
+                ? `conic-gradient(var(--ah-primary) ${share}%,var(--ah-accent) 0)`
+                : "var(--ah-subtle)",
+            }}
+          >
+            <div>
+              {data.revenue ? share.toFixed(1) + "%" : "—"}
+              <small>Artwork</small>
+            </div>
+          </div>
+          <p>
+            Artwork <Price cents={data.artwork} />
+          </p>
+          <p>
+            Subscriptions <Price cents={data.revenue - data.artwork} />
+          </p>
+        </section>
+        <div className="space-y-4 min-w-0">
+          <Chart title="Artwork sales by month (UTC)" rows={data.months} />
+          <Chart title="Artwork sales by category" rows={data.categories} />
+        </div>
       </div>
     </>
   );
 }
 const heads = {
   users: ["Account", "Role", "Change role"],
-  artworks: ["Artwork", "Artist", "Price", "Moderation"],
+  artworks: ["Artwork", "Artist", "Stock", "Price", "Moderation"],
   transactions: [
     "Transaction ID",
     "Type",
@@ -212,8 +277,12 @@ function Table({
                     <br />
                     <small>{row.email}</small>
                   </th>
-                  <td>{row.role}</td>
-                  <td>
+                  <td data-label="Role">
+                    <span className="admin-tag" data-kind={row.role}>
+                      {row.role}
+                    </span>
+                  </td>
+                  <td data-label="Change role">
                     {row.id === list.viewer ? (
                       "Your account"
                     ) : !row.email_verified ? (
@@ -230,15 +299,22 @@ function Table({
               ) : tab === "artworks" ? (
                 <>
                   <th scope="row">
-                    <Link className="underline" href={"/artworks/" + row.id}>
-                      {row.title}
+                    <Link className="admin-work" href={"/artworks/" + row.id}>
+                      <span aria-hidden="true">
+                        <ArtworkImage item={row} />
+                      </span>
+                      <div>
+                        {row.title}
+                        <small>{row.is_print ? "Print" : "Original"}</small>
+                      </div>
                     </Link>
                   </th>
-                  <td>{row.name}</td>
-                  <td>
+                  <td data-label="Artist">{row.name}</td>
+                  <td data-label="Stock">{row.stock}</td>
+                  <td data-label="Price">
                     <Price cents={row.price_cents} />
                   </td>
-                  <td>
+                  <td data-label="Moderation">
                     {row.held ? (
                       "Reserved"
                     ) : (
@@ -259,21 +335,27 @@ function Table({
                 </>
               ) : tab === "transactions" ? (
                 <>
-                  <th scope="row">{row.id}</th>
-                  <td>
-                    {row.kind}
-                    {row.title && " · " + row.title}
+                  <th scope="row">
+                    <code>{row.id}</code>
+                  </th>
+                  <td data-label="Type">
+                    <span className="admin-tag" data-kind={row.kind}>
+                      {row.kind}
+                    </span>
+                    {row.title && <small>{row.title}</small>}
                   </td>
-                  <td>{row.name}</td>
-                  <td>{date(row)}</td>
-                  <td>
+                  <td data-label="Buyer">{row.name}</td>
+                  <td data-label="Date (UTC)">{date(row)}</td>
+                  <td data-label="Amount">
                     <Price cents={row.amount} />
                   </td>
-                  <td>
+                  <td data-label="Refund">
                     {!row.purchase ? (
                       "—"
                     ) : row.refund === "succeeded" ? (
-                      "Refunded"
+                      <span className="admin-tag" data-kind="refund">
+                        Refunded
+                      </span>
                     ) : row.refund === "pending" ? (
                       "Pending"
                     ) : (
@@ -293,12 +375,16 @@ function Table({
               ) : (
                 <>
                   <th scope="row">{row.actor}</th>
-                  <td>{row.action}</td>
-                  <td>{row.target}</td>
-                  <td>
+                  <td data-label="Action">
+                    <span className="admin-tag" data-kind={row.action}>
+                      {row.action}
+                    </span>
+                  </td>
+                  <td data-label="Target ID">{row.target}</td>
+                  <td data-label="Change">
                     {row.previous} → {row.current_value}
                   </td>
-                  <td>{date(row)}</td>
+                  <td data-label="Date (UTC)">{date(row)}</td>
                 </>
               )}
             </tr>
@@ -426,7 +512,7 @@ function Panel({ tab }: { tab: Tab }) {
             update((n) => n + 1);
           }}
         >
-          Refresh
+          <Icon name="refresh" /> Refresh
         </button>
       </div>
       {tab !== "analytics" && (
@@ -448,12 +534,23 @@ function Panel({ tab }: { tab: Tab }) {
                 {
                   users: "Name or email",
                   artworks: "Title or artist",
-                  transactions: "ID or buyer",
+                  transactions: "ID, buyer or artwork",
                   audit: "Admin email or target ID",
                 }[tab]
               }
             />
           </label>
+          {tab === "users" && (
+            <label>
+              Role
+              <select name="role">
+                <option value="">All roles</option>
+                <option value="buyer">Buyer</option>
+                <option value="artist">Artist</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+          )}
           {tab === "transactions" && (
             <>
               <label>
@@ -462,6 +559,15 @@ function Panel({ tab }: { tab: Tab }) {
                   <option value="">All types</option>
                   <option value="artwork">Artwork</option>
                   <option value="subscription">Subscription</option>
+                </select>
+              </label>
+              <label>
+                Refund status
+                <select name="refund">
+                  <option value="">Any status</option>
+                  <option value="succeeded">Refunded</option>
+                  <option value="pending">Pending</option>
+                  <option value="failed">Failed</option>
                 </select>
               </label>
               <label>
@@ -529,15 +635,10 @@ export default function Admin() {
   const [tab, setTab] = useState<Tab>("analytics");
   return (
     <div className="admin space-y-6 mb-8">
-      <nav aria-label="Administration" className="flex flex-wrap gap-2">
+      <nav aria-label="Administration" className="admin-nav">
         {(Object.keys(pages) as Tab[]).map((k) => (
-          <button
-            key={k}
-            className="ah-button"
-            data-tone={k === tab ? "primary" : "secondary"}
-            aria-pressed={k === tab}
-            onClick={() => setTab(k)}
-          >
+          <button key={k} aria-pressed={k === tab} onClick={() => setTab(k)}>
+            <Icon name={k} />
             {pages[k]}
           </button>
         ))}

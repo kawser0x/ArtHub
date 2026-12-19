@@ -14,6 +14,7 @@ paths:
     get:
       summary: Admin account directory, searchable by name or email
       parameters:
+        - {name: role, in: query, schema: {type: string, enum: [buyer, artist, admin]}}
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
         - {name: page, in: query, schema: {type: integer, minimum: 1}}
       responses:
@@ -34,7 +35,7 @@ paths:
         '404': {description: No eligible change}
   /admin/artworks:
     get:
-      summary: List active listings with artist names and holds
+      summary: List active listings with artist names, images, formats, stock and holds
       parameters:
         - {name: q, in: query, schema: {type: string, maxLength: 120}}
         - {name: page, in: query, schema: {type: integer, minimum: 1}}
@@ -69,7 +70,8 @@ paths:
     get:
       summary: Paid transactions with inclusive UTC dates
       parameters:
-        - {name: q, in: query, description: Payment ID or buyer name, schema: {type: string, maxLength: 120}}
+        - {name: q, in: query, description: Payment ID or buyer name or artwork title, schema: {type: string, maxLength: 120}}
+        - {name: refund, in: query, schema: {type: string, enum: [succeeded, pending, failed]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1}}
         - {name: kind, in: query, schema: {type: string, enum: [artwork, subscription]}}
         - {name: from, in: query, schema: {type: string, format: date}}

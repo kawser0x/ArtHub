@@ -155,7 +155,7 @@ test("role dashboards, admin recovery and keyboard navigation at 200% zoom", asy
   release();
   await page.getByText("Couldn’t load records.", { exact: false }).waitFor();
   await activate("Retry");
-  await page.getByText("Gross revenue").waitFor();
+  await page.getByText("Revenue after refunds").waitFor();
   await layouts();
   await activate("Users");
   const select = page.getByLabel("Role for reader@example.org");

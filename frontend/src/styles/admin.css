@@ -195,3 +195,329 @@ article:focus-within {
   border-radius: 0 0 12px 12px;
   pointer-events: none;
 }
+
+/* Administration */
+main.wrap.info:has(.admin) {
+  max-width: 1240px;
+  padding-block: 38px 64px;
+}
+main:has(.admin) > h1 {
+  font-size: clamp(34px, 4vw, 54px);
+  margin: 8px 0 24px;
+}
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-block: 1px solid var(--ah-line);
+  padding: 8px 0;
+}
+.admin-nav button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ah-muted);
+  border-radius: 9px;
+  padding: 10px 17px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.admin-nav button:hover {
+  background: var(--ah-subtle);
+}
+.admin-nav button[aria-pressed="true"] {
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+}
+#admin-heading {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.admin-stats,
+.admin-charts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1.45fr repeat(3, 1fr);
+}
+.admin-stats > div,
+.admin .market-panel,
+.admin-filters,
+.admin .table-scroll {
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: 16px;
+  padding: 22px;
+  min-width: 0;
+}
+.admin-stats > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.admin-stats p {
+  font-size: 14px;
+  font-weight: 500;
+}
+.admin-stats strong {
+  font:
+    600 clamp(26px, 2.6vw, 38px)/1.25 "Source Serif 4 Variable",
+    Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.admin-stats > div > span {
+  display: grid;
+  place-items: center;
+  background: var(--ah-selected);
+  color: var(--ah-primary);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+.admin-stats > div:nth-child(3) > span {
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent);
+}
+.admin-stats > div:nth-child(4) > span {
+  background: var(--ah-info-soft);
+  color: var(--ah-info);
+}
+.admin-stats .admin-total {
+  color: white;
+  background-color: #124b40;
+  background-image: repeating-radial-gradient(
+    ellipse 70% 150% at 125% 110%,
+    transparent 0 10px,
+    #a1dfc82b 11px,
+    transparent 12px 15px
+  );
+  border-color: transparent;
+}
+.admin-total small {
+  color: #d3ebe5;
+}
+.admin-charts {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.admin-charts h3 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.admin-charts p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  padding-block: 9px;
+}
+.admin-charts p strong {
+  margin-left: auto;
+}
+.admin-charts > section > p:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ah-primary);
+}
+.admin-charts > section > p:last-child:before {
+  background: var(--ah-accent);
+}
+.admin-ring,
+.admin-ring > div {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  margin: auto;
+}
+.admin-ring {
+  width: 158px;
+  height: 158px;
+  margin-block: 20px;
+}
+.admin-ring > div {
+  background: var(--ah-surface);
+  width: 122px;
+  height: 122px;
+  font-weight: 600;
+  font-size: 24px;
+}
+.admin-ring small,
+.admin .works small {
+  font-size: 13px;
+  color: var(--ah-muted);
+  display: block;
+  font-weight: 400;
+}
+.admin-charts summary {
+  font-size: 14px;
+}
+.admin .track div {
+  height: 8px;
+}
+.admin-charts > div > section:last-child .track div {
+  background: var(--ah-accent);
+}
+.admin-filters {
+  padding: 16px;
+  gap: 12px;
+}
+.admin-filters label:first-child {
+  flex: 2 1 185px;
+}
+.admin-filters label {
+  flex: 1 1 135px;
+}
+.admin .table-scroll {
+  padding: 0;
+}
+.admin .works {
+  font-size: 14px;
+}
+.admin .works thead {
+  font-size: 12px;
+  color: var(--ah-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.admin .works tr:last-child td,
+.admin .works tbody tr:last-child th {
+  border-bottom: 0;
+}
+.admin .works td:last-child {
+  text-align: right;
+}
+.admin .works td:last-child > div {
+  justify-content: flex-end;
+}
+.admin .works code {
+  font-size: 12px;
+}
+.admin-tag {
+  font-size: 12px;
+  display: inline-block;
+  text-transform: capitalize;
+  border-radius: 20px;
+  padding: 4px 11px;
+  font-weight: 600;
+  background: var(--ah-selected);
+  color: var(--ah-primary);
+}
+.admin-tag:is([data-kind="artist"], [data-kind="artwork"]) {
+  background: var(--ah-info-soft);
+  color: var(--ah-info);
+}
+.admin-tag:is([data-kind="refund"], [data-kind="admin"]) {
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent);
+}
+.admin-work {
+  gap: 12px;
+}
+.admin-work > span {
+  flex: none;
+  width: 56px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.admin-work img {
+  width: 100%;
+  height: 56px;
+  object-fit: cover;
+}
+.admin-work:hover {
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin .table-scroll > .works {
+    min-width: 710px;
+  }
+  .admin .admin-nav button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .admin-stats,
+  .admin-charts {
+    gap: 10px;
+  }
+  .admin-stats > div,
+  .admin .market-panel {
+    padding: 15px;
+  }
+  .admin-stats p {
+    font-size: 13px;
+  }
+  .admin-charts {
+    grid-template-columns: 100%;
+  }
+  .admin .admin-nav button {
+    flex: 1 0 auto;
+    gap: 5px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .admin .admin-nav {
+    gap: 2px;
+  }
+  .admin .works tr > :first-child {
+    position: static;
+    width: auto;
+    background: inherit;
+  }
+  .admin .table-scroll > .works {
+    min-width: 0;
+  }
+  .admin .table-scroll thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .admin .table-scroll :is(table, tbody, tr) {
+    display: block;
+  }
+  .admin .table-scroll tr {
+    padding: 12px;
+    border-bottom: 1px solid var(--ah-line);
+  }
+  .admin .table-scroll :is(td, th[scope="row"]) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border: 0;
+    text-align: left;
+    padding: 5px;
+  }
+  .admin .table-scroll td:before {
+    content: attr(data-label);
+    color: var(--ah-muted);
+    font-size: 12px;
+  }
+  .admin .table-scroll th[scope="row"] {
+    font-weight: 700;
+    background: var(--ah-subtle);
+    border-radius: 7px;
+    padding: 9px;
+  }
+  .admin .table-scroll th br {
+    display: none;
+  }
+  .admin-filters .ah-button {
+    flex: 1 0 auto;
+    padding-inline: 10px;
+  }
+}
