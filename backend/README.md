@@ -88,6 +88,10 @@ Set `IMGBB_API_KEY` in backend/.env and restart the persistent API. Keep this ke
 
 Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` of `avatar` or `artwork`. Only verified artists can upload artwork. All verified roles can upload an avatar. Each user can make 15 requests per minute. Static JPEG, PNG and WebP files are limited to 5 MiB before and after re-encoding and 24 megapixels. The server removes metadata and returns `{uploadId, purpose, url}`. Keep the ID for retries. Artwork writes require an owned artwork upload ID in place of the old imageUrl field.
 
+## Contact form
+
+Set `CONTACT_TO` to a monitored inbox alongside the existing SMTP settings and restart the backend. The public `POST /api/contact` endpoint uses `MAIL_FROM` as the sender and the visitor's email as Reply-To. It returns 204 after SMTP acceptance and 503 if the inbox is unset or delivery fails. Messages are not saved in the application database. Each client IP has five attempts per 15 minutes, independent of the authentication limit. When deploying behind a proxy, verify that Express can identify the actual client IP before relying on this limit.
+
 ## Stripe and billing
 
 Apply migrations through 0009_admin with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.

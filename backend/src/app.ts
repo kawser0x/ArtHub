@@ -1,4 +1,5 @@
 import type { Comments } from "./modules/comments.js";
+import type { ContactSender } from "./modules/contact.js";
 import type { Pool } from "pg";
 import { webhook } from "./modules/payments/routes.js";
 import type { Payments } from "./modules/payments/stripe.js";
@@ -21,6 +22,7 @@ export function createApp(
   payments?: Payments,
   comments?: Comments,
   pool?: Pool,
+  sendContact?: ContactSender,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -77,6 +79,7 @@ export function createApp(
       payments,
       comments,
       pool,
+      sendContact,
     }),
   );
   app.use(notFound);

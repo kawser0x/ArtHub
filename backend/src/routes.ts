@@ -1,4 +1,5 @@
 import { adminRoutes } from "./modules/admin.js";
+import { contactRoute, type ContactSender } from "./modules/contact.js";
 import { commentRoutes, type Comments } from "./modules/comments.js";
 import { reports } from "./modules/reports.js";
 import type { Pool } from "pg";
@@ -21,6 +22,7 @@ export type Query = (
 
 export type Authorize = (...roles: Role[]) => RequestHandler;
 export type Dependencies = {
+  sendContact?: ContactSender;
   imageHost?: ImageHost;
   payments?: Payments;
   comments?: Comments;
@@ -40,6 +42,7 @@ export function apiRouter(deps: Dependencies) {
     }
     res.json({ status: "ok" });
   });
+  contactRoute(app, deps.sendContact);
   artworkRoutes(app, deps.query, authorize);
   uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);

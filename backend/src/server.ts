@@ -98,6 +98,10 @@ const server = createApp(
   payments,
   comments,
   db.pool,
+  env.CONTACT_TO
+    ? (message) =>
+        mail.sendMail({ from: env.MAIL_FROM, to: env.CONTACT_TO, ...message })
+    : undefined,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {

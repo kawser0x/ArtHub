@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 
 const failures = {
+  CONTACT_UNAVAILABLE: [503, "Unable to send your message. Please try again later."],
   COMMENTS_UNAVAILABLE: [503, "Comments are temporarily unavailable."],
   BILLING_UNAVAILABLE: [
     503,

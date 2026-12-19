@@ -10,6 +10,29 @@ info:
 servers:
   - url: /api
 paths:
+  /contact:
+    post:
+      summary: Email the ArtHub team without signing in
+      description: Five JSON attempts per IP in 15 minutes. The server sets the recipient and uses the submitted email for replies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, topic, message]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                email: {type: string, format: email, maxLength: 254}
+                topic: {type: string, enum: [Artwork, Orders, Account, Billing, Privacy, Feedback, Other]}
+                message: {type: string, minLength: 1, maxLength: 3000}
+      responses:
+        '204': {description: Accepted by the mail server}
+        '400': {description: Invalid fields or JSON}
+        '415': {description: Expected JSON}
+        '429': {description: Contact limit reached}
+        '503': {description: Inbox not configured or delivery unsuccessful}
   /admin/users:
     get:
       summary: Admin account directory, searchable by name or email

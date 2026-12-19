@@ -42,6 +42,7 @@ export function serverEnv(source: NodeJS.ProcessEnv) {
       SMTP_USER: z.string().min(1),
       SMTP_PASS: z.string().min(1),
       MAIL_FROM: z.string().email(),
+      CONTACT_TO: z.string().trim().email().optional(),
       PORT: port.default(4000),
     })
     .safeParse(source);

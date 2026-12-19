@@ -1,0 +1,264 @@
+.editorial {
+  padding-block: clamp(36px, 6vw, 80px);
+  overflow-wrap: anywhere;
+}
+.editorial h1 {
+  font-size: clamp(44px, 5.8vw, 82px);
+  line-height: 1.02;
+  margin: 18px 0 22px;
+}
+.editorial h1 em {
+  font-weight: 500;
+}
+.editorial h2 {
+  font-size: clamp(26px, 2.55vw, 36px);
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+}
+.editorial .lead {
+  color: var(--ah-muted);
+  font-size: clamp(17px, 1.5vw, 20px);
+  max-width: 47ch;
+  line-height: 1.65;
+}
+.editorial .ah-button {
+  min-height: 48px;
+}
+.about-story,
+.contact-page,
+.policy-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 7%;
+}
+.about-story .ah-button {
+  margin-top: 28px;
+}
+.about-print {
+  background: #eacfb4;
+  padding: 8% 14%;
+  border-radius: 48% 48% 18px 18px;
+  position: relative;
+  overflow: hidden;
+}
+.about-print img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotate(-5deg);
+  border: 6px solid #342c21;
+  box-shadow: 4px 14px 22px #4a301b50;
+  background: ivory;
+  padding: 4%;
+}
+.about-paths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 56px 0;
+}
+.about-paths > div,
+.letter,
+.policy-layout nav {
+  background: var(--ah-surface);
+  border: 1px solid var(--ah-line);
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 42px);
+}
+.about-paths h2 {
+  margin: 13px 0;
+}
+.about-paths p:not(.eyebrow),
+.privacy-page header p:last-child,
+.letter p,
+.project-link,
+.policy-layout section p {
+  color: var(--ah-muted);
+  line-height: 1.75;
+}
+.about-paths a,
+.letter a,
+.project-link a {
+  font-weight: 600;
+  color: var(--ah-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.about-paths a {
+  display: inline-block;
+  padding-top: 18px;
+}
+.about-page aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 34px;
+  border-top: 1px solid var(--ah-line);
+}
+.contact-page {
+  align-items: start;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+}
+.contact-page > div {
+  padding-top: 24px;
+}
+.postcard {
+  display: flex;
+  align-items: center;
+  gap: 8%;
+  max-width: 398px;
+  background: #fffdf4;
+  color: #155546;
+  box-shadow: 0 10px 28px #30190019;
+  border: 1px solid #ddd6bf;
+  transform: rotate(-4deg);
+  padding: 14px;
+  margin: 44px 10px 34px;
+}
+.postcard img {
+  width: 55%;
+  height: auto;
+}
+.postcard > div {
+  width: 31%;
+  font:
+    600 clamp(19px, 2.2vw, 32px) "Source Serif 4 Variable",
+    Georgia,
+    serif;
+}
+.postcard i {
+  display: block;
+  border-bottom: 1px solid #bbaf98;
+  margin-top: 18%;
+}
+.project-link {
+  font-size: 14px;
+}
+.letter fieldset {
+  display: grid;
+  gap: 17px;
+  margin-top: 24px;
+  min-width: 0;
+}
+.letter textarea {
+  resize: vertical;
+  min-height: 124px;
+}
+.letter p,
+.letter small {
+  font-size: 14px;
+}
+.letter small {
+  justify-self: end;
+  color: var(--ah-muted);
+  margin-top: -14px;
+}
+.letter [role="alert"] {
+  color: var(--ah-danger);
+  background: var(--ah-danger-soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.sent-letter {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.sent-letter span {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  width: 60px;
+  height: 60px;
+  background: var(--ah-selected);
+  color: var(--ah-primary);
+}
+.privacy-page header {
+  border-bottom: 1px solid var(--ah-line);
+  padding-bottom: 36px;
+  margin-bottom: 42px;
+}
+.policy-layout {
+  align-items: start;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr);
+}
+.policy-layout nav {
+  position: sticky;
+  top: 22px;
+  padding: 23px;
+}
+.policy-layout nav h2 {
+  margin-bottom: 12px;
+  font-size: 24px;
+}
+.policy-layout nav a {
+  display: flex;
+  gap: 10px;
+  padding: 11px 0;
+  font-size: 14px;
+}
+.policy-layout nav a:hover {
+  text-decoration: underline;
+}
+.policy-layout span {
+  color: var(--ah-accent);
+  font:
+    600 13px "Inter Variable",
+    sans-serif;
+}
+.policy-layout h2 span {
+  margin-right: 13px;
+}
+.policy-layout section {
+  scroll-margin-top: 24px;
+  margin-bottom: 32px;
+  padding-bottom: 30px;
+  border-bottom: 1px solid var(--ah-line);
+}
+.policy-layout section:target h2 {
+  color: var(--ah-primary);
+}
+.policy-layout section p {
+  margin-top: 14px;
+  max-width: 72ch;
+  font-size: 17px;
+}
+@media (max-width: 780px) {
+  .about-story,
+  .about-paths,
+  .contact-page,
+  .policy-layout {
+    grid-template-columns: 100%;
+    gap: 26px;
+  }
+  .about-paths {
+    margin: 30px 0;
+  }
+  .about-print {
+    max-width: 440px;
+    justify-self: center;
+  }
+  .contact-page > div {
+    padding: 0;
+  }
+  .contact-page em {
+    display: inline;
+  }
+  .contact-page .postcard {
+    display: none;
+  }
+  .project-link {
+    margin-top: 12px;
+  }
+  .policy-layout nav {
+    position: static;
+  }
+  .privacy-page header {
+    margin-bottom: 24px;
+    padding-bottom: 24px;
+  }
+}
