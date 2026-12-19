@@ -68,6 +68,7 @@ export async function allowance(db: PoolClient, buyer: string) {
     [buyer, start, end],
   );
   const limit = plan === "premium" ? null : plan === "pro" ? 9 : 3;
+  const managed = !!sub && !["canceled", "incomplete_expired"].includes(sub.status);
   return {
     asOf: u.today,
     plan,
@@ -78,8 +79,8 @@ export async function allowance(db: PoolClient, buyer: string) {
     remaining:
       limit === null ? null : Math.max(0, limit - counts.used - counts.held),
     billingStatus: sub?.status ?? "none",
-    cancelPending: sub?.cancel_pending ?? false,
-    managed: !!sub && !["canceled", "incomplete_expired"].includes(sub.status),
+    cancelPending: managed && sub.cancel_pending,
+    managed,
   };
 }
 export function reserve(

@@ -124,7 +124,8 @@ export class Payments {
         status,
         item.current_period_start,
         item.current_period_end,
-        sub.cancel_at_period_end || !!sub.cancel_at,
+        !["canceled", "incomplete_expired"].includes(status) &&
+          (sub.cancel_at_period_end || !!sub.cancel_at),
         !!initial,
       ],
     );

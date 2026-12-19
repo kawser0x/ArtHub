@@ -264,6 +264,14 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   sub.status = "canceled";
   await svc.refresh("sub1", "cancel");
   assert.equal((await summary()).plan, "free");
+  assert.equal((await summary()).cancelPending, false);
+  const canceled = await pool.query(
+    "SELECT cancel_pending FROM subscriptions WHERE provider_id='sub1'",
+  );
+  assert.equal(canceled.rows[0].cancel_pending, false);
+  // Older records may still contain Stripe's historical cancellation flag.
+  await pool.query("UPDATE subscriptions SET cancel_pending=true WHERE provider_id='sub1'");
+  assert.equal((await summary()).cancelPending, false);
   const history = async (path: string) =>
     await (await fetch(base + "/me/" + path)).json();
   const purchases = await history("purchases");
