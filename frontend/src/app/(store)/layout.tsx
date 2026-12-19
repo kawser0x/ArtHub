@@ -1,5 +1,6 @@
 import SiteHeader from "../../components/layout/SiteHeader";
 import SiteFooter from "../../components/layout/SiteFooter";
+import "../../styles/store.css";
 export default function StoreLayout({
   children,
 }: {

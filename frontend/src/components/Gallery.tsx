@@ -57,16 +57,23 @@ export default function Gallery({
   return (
     <div
       className={
-        featured ? "grid grid-cols-2 md:grid-cols-3 gap-4" : "catalog-grid"
+        featured ? "shop-grid shop-featured" : "shop-grid catalog-grid"
       }
     >
       {items.map((item) => (
         <article key={item.id}>
-          <Link className="block" href={"/artworks/" + item.id}>
-            <ArtworkImage key={item.image_url} item={item} />
-            <h3 className="px-4 pt-4">{item.title}</h3>
+          <Link
+            className="block"
+            aria-label={item.title}
+            href={"/artworks/" + item.id}
+          >
+            <div className="shop-image">
+              <ArtworkImage key={item.image_url} item={item} />
+              <span>{item.is_print ? "Print" : "Original"}</span>
+            </div>
+            <h3>{item.title}</h3>
           </Link>
-          <div className="px-4 pb-4">
+          <div className="shop-meta">
             <p>
               <Link
                 className="hover:underline"
@@ -75,7 +82,16 @@ export default function Gallery({
                 {item.artist_name}
               </Link>
             </p>
-            <Price cents={item.price_cents} />
+            <div>
+              <Price cents={item.price_cents} />
+              <small data-sold={!item.stock}>
+                {item.stock
+                  ? item.is_print
+                    ? item.stock + " in stock"
+                    : "Available"
+                  : "Sold out"}
+              </small>
+            </div>
           </div>
         </article>
       ))}

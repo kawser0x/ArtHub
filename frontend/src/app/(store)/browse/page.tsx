@@ -22,19 +22,27 @@ export default async function Browse({
   query.delete("max");
   query.set("minPrice", String(min));
   query.set("maxPrice", String(max));
-  const data = min <= max ? await read<Results>("artworks?" + query) : null;
+  const [data, discovery] = await Promise.all([
+    min <= max ? read<Results>("artworks?" + query) : null,
+    read<{ categories: string[] }>("discovery").catch(() => ({
+      categories: [],
+    })),
+  ]);
   function href(n: number) {
     const p = new URLSearchParams(params);
     p.set("page", String(n));
     return "/browse?" + p;
   }
   return (
-    <section className="wrap py-12 space-y-8">
+    <section className="wrap shop-browse">
+      <nav aria-label="Breadcrumb" className="shop-path">
+        <Link href="/">Home</Link> / <span>Collection</span>
+      </nav>
       <h1>Browse artworks</h1>
       <form
         key={params.toString()}
         action="/browse"
-        className="market market-panel grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="market shop-filters"
       >
         <label>
           Search
@@ -50,11 +58,17 @@ export default async function Browse({
           Category
           <input
             name="category"
+            list="shop-categories"
             maxLength={120}
             defaultValue={value("category")}
             placeholder="All categories"
           />
         </label>
+        <datalist id="shop-categories">
+          {discovery.categories.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
         {["min", "max"].map((k) => (
           <label key={k}>
             {k === "min" ? "Minimum" : "Maximum"} USD
@@ -63,6 +77,7 @@ export default async function Browse({
               min="0"
               step="0.01"
               name={k}
+              placeholder={k === "min" ? "0" : "Any"}
               defaultValue={value(k)}
             />
           </label>
@@ -86,24 +101,52 @@ export default async function Browse({
         </p>
       ) : (
         <>
-          <p role="status">{data.total} results</p>
+          <div className="shop-results">
+            <p role="status">
+              <strong>{data.total}</strong>{" "}
+              {data.total === 1 ? "result" : "results"}
+            </p>
+            {Array.from(params).map(([k, v]) => {
+              if (k === "sort") return null;
+              const next = new URLSearchParams(params);
+              next.delete(k);
+              return (
+                <Link
+                  key={k}
+                  href={"/browse?" + next}
+                  aria-label={`Remove filter: ${k === "min" ? "minimum $" : k === "max" ? "maximum $" : ""}${v}`}
+                >
+                  {k === "min" ? "From $" : k === "max" ? "Up to $" : ""}
+                  {v} ×
+                </Link>
+              );
+            })}
+          </div>
           <Gallery items={data.items} />
-          <nav
-            aria-label="Pages"
-            className="flex gap-4 items-center justify-center"
-          >
-            {page > 1 && (
-              <Link className="ah-button" href={href(page - 1)}>
-                Previous
-              </Link>
-            )}
-            Page {page} of {Math.max(1, Math.ceil(data.total / 12))}
-            {page * 12 < data.total && (
-              <Link className="ah-button" href={href(page + 1)}>
-                Next
-              </Link>
-            )}
-          </nav>
+          {!data.items.length && (
+            <Link className="shop-link" href="/browse">
+              Show all artworks →
+            </Link>
+          )}
+          {(page > 1 || data.total > data.pageSize) && (
+            <nav
+              aria-label="Pages"
+              className="flex gap-4 items-center justify-center"
+            >
+              {page > 1 && (
+                <Link className="ah-button" href={href(page - 1)}>
+                  Previous
+                </Link>
+              )}
+              Page {page} of{" "}
+              {Math.max(1, Math.ceil(data.total / data.pageSize))}
+              {page * data.pageSize < data.total && (
+                <Link className="ah-button" href={href(page + 1)}>
+                  Next
+                </Link>
+              )}
+            </nav>
+          )}
         </>
       )}
     </section>

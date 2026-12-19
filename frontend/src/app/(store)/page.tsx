@@ -5,33 +5,58 @@ import Discovery from "../../components/Discovery";
 export default function Home() {
   return (
     <>
-      <section className="wrap hero">
+      <section className="wrap shop-hero">
         <div>
-          <p className="eyebrow">The ArtHub collection</p>
+          <p className="eyebrow">
+            Independent artists · Original works & prints
+          </p>
           <h1>
-            Discover &amp; buy <em>original art.</em>
+            Find art that <em>feels like you.</em>
           </h1>
           <p className="intro">
-            Explore bold prints, quiet landscapes and new work from independent
-            artists.
+            Explore the collection, meet the artists and bring home a piece you
+            love.
           </p>
-          <Link className="ah-button cta" href="/browse">
+          <form role="search" action="/browse" className="shop-search">
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+            <input
+              aria-label="Search artworks"
+              type="search"
+              name="q"
+              maxLength={120}
+              placeholder="Title or artist"
+            />
+            <button className="ah-button">Search</button>
+          </form>
+          <Link className="shop-link" href="/browse">
             Browse artworks <span aria-hidden>→</span>
           </Link>
         </div>
-        <figure>
-          <Image
-            priority
-            unoptimized
-            width={600}
-            height={540}
-            src="/art/coast.svg"
-            alt="A vermilion sun over layered headlands and a turquoise inlet"
-          />
-          <figcaption>
-            Saltwater <span>ArtHub Studio</span>
-          </figcaption>
-        </figure>
+        <div className="shop-wall" aria-hidden="true">
+          {["orchard", "crossing", "coast"].map((name) => (
+            <div key={name}>
+              <Image
+                priority
+                unoptimized
+                width={600}
+                height={540}
+                src={"/art/" + name + ".svg"}
+                alt=""
+              />
+            </div>
+          ))}
+        </div>
       </section>
       <Discovery />
     </>
