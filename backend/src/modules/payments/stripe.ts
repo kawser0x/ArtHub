@@ -134,6 +134,36 @@ export class Payments {
         "INSERT INTO payment_transactions(payment_id,buyer,amount,currency) VALUES($1,$2,$3,'usd') ON CONFLICT(payment_id) DO NOTHING",
         [invoice.id, buyer, invoice.amount_paid],
       );
+    if (
+      !result.rowCount ||
+      !invoice ||
+      typeof invoice === "string" ||
+      invoice.billing_reason !== "subscription_cycle"
+    )
+      return;
+
+    // An open invoice before Stripe's first charge is not a failed payment.
+    const failed =
+      ["past_due", "unpaid"].includes(sub.status) &&
+      invoice.status === "open" &&
+      invoice.attempt_count > 0;
+    if (failed || (paid && status === "active")) {
+      // Record notifications in the same transaction as the subscription.
+      // A normal renewal has no matching failure and needs no recovery mail.
+      await db.query(
+        `INSERT INTO billing_emails(invoice,kind,provider_id,period_start)
+         SELECT $1,$2,$3,to_timestamp($4)
+         WHERE $2::text='failed' OR EXISTS (
+           SELECT 1 FROM billing_emails WHERE invoice=$1 AND kind='failed' AND provider_id=$3
+         ) ON CONFLICT DO NOTHING`,
+        [
+          invoice.id,
+          failed ? "failed" : "recovered",
+          id,
+          item.current_period_start,
+        ],
+      );
+    }
   }
   async settle(s: Stripe.Checkout.Session, eventId: string) {
     if (!s.metadata?.hold) return;

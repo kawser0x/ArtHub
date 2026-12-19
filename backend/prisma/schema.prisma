@@ -182,6 +182,20 @@ model Purchase {
  @@index([buyer,reservedAt],map:"buyer_window")
  @@map("purchases")
 }
+model BillingEmail {
+  invoice     String
+  kind        String
+  providerId  String    @map("provider_id")
+  periodStart DateTime  @map("period_start") @db.Timestamptz(6)
+  attempts    Int       @default(0)
+  nextAttempt DateTime? @default(now()) @map("next_attempt") @db.Timestamptz(6)
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+
+  @@id([invoice, kind])
+  @@index([nextAttempt], map: "billing_emails_due")
+  @@map("billing_emails")
+}
+
 model Subscription {
  buyer String @id @db.Uuid
  customer String @unique

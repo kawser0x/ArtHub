@@ -1,5 +1,6 @@
 import { mongo, cleanup, indexComments } from "./modules/comments.js";
 import { configured } from "./modules/payments/stripe.js";
+import { deliverBillingEmails } from "./modules/payments/email.js";
 import { createApp } from "./app.js";
 import { imgbb } from "./integrations/imgbb.js";
 import { serverEnv } from "./config/env.js";
@@ -57,6 +58,23 @@ const maintenance = setInterval(syncComments, 30000);
 maintenance.unref();
 void syncComments();
 const payments = configured(db.pool, env.BETTER_AUTH_URL, process.env);
+let delivering = false;
+async function notifyBuyers() {
+  if (!payments || delivering) return;
+  delivering = true;
+  try {
+    await deliverBillingEmails(db.pool, env.BETTER_AUTH_URL, (message) =>
+      mail.sendMail({ from: env.MAIL_FROM, ...message }),
+    );
+  } catch {
+    console.warn("Billing email queue unavailable");
+  } finally {
+    delivering = false;
+  }
+}
+const emailTimer = setInterval(notifyBuyers, 5000);
+emailTimer.unref();
+void notifyBuyers();
 let running = false;
 async function reconcile() {
   if (!payments || running) return;
@@ -83,6 +101,7 @@ const server = createApp(
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {
+  clearInterval(emailTimer);
   clearInterval(timer);
   clearInterval(maintenance);
   server.close(async () => {

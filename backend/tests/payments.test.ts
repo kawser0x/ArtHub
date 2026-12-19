@@ -9,6 +9,7 @@ import { applyLocalSchema } from "../src/db/local-schema.js";
 import { createApp } from "../src/app.js";
 import type { Identity } from "../src/auth/better-auth.js";
 import { Payments } from "../src/modules/payments/stripe.js";
+import { deliverBillingEmails } from "../src/modules/payments/email.js";
 import { reserve, freeCycle } from "../src/modules/payments/ledger.js";
 
 test("free anniversaries clamp and recover the original date", () => {
@@ -219,6 +220,8 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     },
     latest_invoice: {
       id: "in1",
+      billing_reason: "subscription_create",
+      attempt_count: 1,
       status: "paid",
       amount_paid: 999,
       currency: "usd",
@@ -241,6 +244,7 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   );
   assert.equal((await summary()).limit, 9);
   sub.latest_invoice.id = "in2";
+  sub.latest_invoice.billing_reason = "subscription_cycle";
   sub.items.data[0].current_period_end += 300;
   await svc.refresh("sub1", "renew");
   await svc.refresh("sub1", "renew");
@@ -248,10 +252,43 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     (await pool.query("SELECT * FROM payment_transactions")).rowCount,
     3,
   );
+  const messages: string[] = [];
+  const deliver = () =>
+    deliverBillingEmails(pool, "https://example.org", async (mail) => {
+      assert.equal(mail.to, "a@test.org");
+      assert.match(mail.text, /https:\/\/example.org\/dashboard\/subscription/);
+      assert.match(mail.text, /\$9\.99/);
+      messages.push(mail.subject);
+    });
+  await deliver();
+  assert.equal(messages.length, 0);
+  sub.latest_invoice.id = "in_retry";
+  sub.latest_invoice.status = "open";
+  sub.latest_invoice.amount_paid = 0;
   sub.status = "past_due";
   await svc.refresh("sub1", "fail");
+  await svc.refresh("sub1", "fail_again");
   assert.equal((await summary()).limit, 3);
+  await deliverBillingEmails(pool, "https://example.org", async () => {
+    throw Error("SMTP unavailable");
+  });
+  await deliver();
+  assert.equal(messages.length, 0);
+  await pool.query(
+    "UPDATE billing_emails SET next_attempt=now() WHERE invoice='in_retry'",
+  );
+  await Promise.all([deliver(), deliver()]);
+  assert.deepEqual(messages, ["ArtHub payment failed"]);
+  sub.latest_invoice.status = "paid";
+  sub.latest_invoice.amount_paid = 999;
   sub.status = "active";
+  await svc.refresh("sub1", "recover");
+  await svc.refresh("sub1", "recover_again");
+  await deliver();
+  assert.deepEqual(messages, [
+    "ArtHub payment failed",
+    "ArtHub subscription restored",
+  ]);
   sub.cancel_at_period_end = true;
   await svc.refresh("sub1", "scheduled");
   assert.equal((await summary()).cancelPending, true);
@@ -270,7 +307,9 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   );
   assert.equal(canceled.rows[0].cancel_pending, false);
   // Older records may still contain Stripe's historical cancellation flag.
-  await pool.query("UPDATE subscriptions SET cancel_pending=true WHERE provider_id='sub1'");
+  await pool.query(
+    "UPDATE subscriptions SET cancel_pending=true WHERE provider_id='sub1'",
+  );
   assert.equal((await summary()).cancelPending, false);
   const history = async (path: string) =>
     await (await fetch(base + "/me/" + path)).json();
@@ -319,7 +358,7 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal(totals.artists, 2);
   assert.equal(totals.sold, 1);
   assert.equal(totals.artwork, 2901);
-  assert.equal(totals.revenue, 6898);
+  assert.equal(totals.revenue, 7897);
   assert.deepEqual(totals.categories, [
     { label: "Ink", units: 1, cents: 2901 },
   ]);
@@ -330,11 +369,11 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   const day = payments.items[0].created_at.slice(0, 10);
   assert.equal(
     (await get("admin/transactions?from=" + day + "&to=" + day)).items.length,
-    4,
+    5,
   );
   assert.equal(
     (await get("admin/transactions?kind=subscription")).items.length,
-    3,
+    4,
   );
   assert.equal(
     (await fetch(base + "/admin/transactions?from=2026-01-02&to=2026-01-01"))
@@ -348,5 +387,5 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   );
   assert.equal((await get("admin/audit")).items[0].action, "archive");
   assert.deepEqual(await get("admin/analytics"), totals);
-  assert.equal((await get("admin/transactions")).items.length, 4);
+  assert.equal((await get("admin/transactions")).items.length, 5);
 });
