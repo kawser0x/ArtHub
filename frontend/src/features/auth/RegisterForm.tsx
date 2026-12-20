@@ -5,16 +5,33 @@ import { rememberVerification } from "./verification";
 import { useRef, useState, type FormEvent } from "react";
 import AppButton from "../../components/ui/AppButton";
 import FormField from "../../components/ui/FormField";
-import { signUpEmail } from "../../lib/auth/client";
+import { signIn, signUpEmail } from "../../lib/auth/client";
 import { validateSignup, type FieldErrors } from "./registration";
 
-export default function RegisterForm() {
+export default function RegisterForm({ artist = false }: { artist?: boolean }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [buyer, setBuyer] = useState(!artist);
+  const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const router = useRouter();
   const pending = useRef(false);
+
+  async function registerWithGoogle() {
+    if (pending.current || !buyer) return;
+    pending.current = true;
+    setBusy("google");
+    setErrors({});
+    setFailure(null);
+    const result = await signIn();
+    if ("destination" in result) {
+      window.location.replace(result.destination);
+      return;
+    }
+    pending.current = false;
+    setBusy(null);
+    setFailure(result.error);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,11 +49,11 @@ export default function RegisterForm() {
       return;
     }
     pending.current = true;
-    setBusy(true);
+    setBusy("email");
     const message = await signUpEmail(result.signup);
     if (message) {
       pending.current = false;
-      setBusy(false);
+      setBusy(null);
       setFailure(message);
       return;
     }
@@ -57,6 +74,7 @@ export default function RegisterForm() {
           if (!(event.target instanceof HTMLInputElement) || !event.target.name)
             return;
           const name = event.target.name as keyof FieldErrors;
+          if (name === "role") setBuyer(event.target.value === "buyer");
           setFailure(null);
           setErrors((previous) => ({
             ...previous,
@@ -65,7 +83,7 @@ export default function RegisterForm() {
           }));
         }}
       >
-        <fieldset disabled={busy} className="auth-fields">
+        <fieldset disabled={!!busy} className="auth-fields">
           <fieldset>
             <legend>Account type</legend>
             <div className="role-options">
@@ -75,7 +93,7 @@ export default function RegisterForm() {
                     type="radio"
                     name="role"
                     value={role}
-                    defaultChecked={role === "buyer"}
+                    defaultChecked={role === (artist ? "artist" : "buyer")}
                   />
                   <span>
                     {role === "buyer" ? "Buyer" : "Artist"}
@@ -134,10 +152,25 @@ export default function RegisterForm() {
         {failure && <p role="alert">{failure}</p>}
         <AppButton
           type="submit"
-          busyLabel={busy ? "Creating account…" : undefined}
+          isDisabled={!!busy}
+          busyLabel={busy === "email" ? "Creating account…" : undefined}
         >
           Create account
         </AppButton>
+        {buyer && (
+          <>
+            <div className="auth-divider">or</div>
+            <AppButton
+              type="button"
+              variant="google"
+              isDisabled={!!busy}
+              busyLabel={busy === "google" ? "Opening Google…" : undefined}
+              onPress={() => void registerWithGoogle()}
+            >
+              Sign up with Google
+            </AppButton>
+          </>
+        )}
       </form>
       <p className="auth-switch">
         Already have an account?{" "}

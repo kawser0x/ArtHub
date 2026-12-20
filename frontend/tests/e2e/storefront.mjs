@@ -23,6 +23,32 @@ test("home search, browse filters, paging, artwork preview and guest actions", a
   const see = (text) => page.getByText(text, { exact: true }).first().waitFor();
   const apply = async () => button("Apply filters").click();
   await page.goto("/");
+  const extras = page.locator(".home-extras");
+  assert.equal(await extras.locator("section").count(), 5);
+  for (const width of [320, 390, 768, 1360]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await page.setViewportSize({ width: 390, height: 850 });
+  await extras.locator("summary").first().click();
+  await extras.locator("details[open] p").waitFor();
+  await link("Get started as an artist").click();
+  await page.waitForURL("**/register?role=artist");
+  assert.ok(await page.locator('input[value="artist"]').isChecked());
+  assert.equal(await button("Sign up with Google").count(), 0);
+  await page.goto("/");
+  await link("Up to $50").click();
+  await page.waitForURL("**/browse?max=50");
+  assert.equal(await page.getByLabel("Maximum USD").inputValue(), "50");
+  await page.goto("/");
+  await link("View artwork").click();
+  await button("Enlarge artwork").waitFor();
+  await link("Sign in to buy").waitFor();
+  await page.goto("/");
   await page.getByRole("searchbox").fill("Bay");
   await button("Search").click();
   await page

@@ -1,0 +1,213 @@
+.home-extras {
+  --space: clamp(42px, 5vw, 78px);
+  overflow-wrap: anywhere;
+}
+.home-extras h2 {
+  line-height: 1.09;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.home-extras .eyebrow {
+  margin-bottom: 14px;
+}
+.home-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8%;
+}
+.home-spotlight {
+  background: var(--ah-subtle);
+  padding-block: var(--space);
+}
+.home-frame {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #cfbca5, #f6ebda);
+  padding: 9%;
+  border-radius: 16px;
+}
+.home-frame > * {
+  width: 78%;
+  max-height: 400px;
+  object-fit: contain;
+  background: #fffaf1;
+  padding: 4%;
+  border: 6px solid #392f28;
+  box-shadow: 5px 12px 20px #43250942;
+}
+.home-spotlight h2,
+.home-studio h2 {
+  font-size: clamp(32px, 4vw, 60px);
+}
+.home-description,
+.home-spotlight h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.home-description {
+  margin: 12px 0;
+  max-width: 48ch;
+  color: var(--ah-muted);
+}
+.home-edition {
+  margin-bottom: 24px;
+}
+.home-spotlight .ah-button {
+  margin-right: 24px;
+}
+.home-budget,
+.home-guide,
+.home-faq {
+  padding-block: var(--space);
+}
+.home-budget {
+  border-bottom: 1px solid var(--ah-line);
+}
+.home-budget > div,
+.home-guide ol {
+  display: grid;
+  gap: clamp(12px, 2vw, 30px);
+  margin-top: 28px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.home-budget a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(14px, 2vw, 26px);
+  background: var(--ah-selected);
+  color: var(--ah-primary);
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: clamp(15px, 1.5vw, 21px);
+}
+.home-budget a:nth-child(even) {
+  background: var(--ah-accent-soft);
+  color: var(--ah-accent);
+}
+.home-budget a:hover {
+  background: var(--ah-primary);
+  color: var(--ah-on-primary);
+}
+.home-guide ol {
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(24px, 5vw, 70px);
+}
+.home-guide li span {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--ah-accent);
+  font:
+    italic 32px "Source Serif 4 Variable",
+    serif;
+}
+.home-guide li span::after {
+  content: "";
+  height: 1px;
+  background: var(--ah-line);
+  flex: 1;
+}
+.home-guide h3 {
+  margin: 14px 0 6px;
+  font-size: 21px;
+}
+.home-guide li p,
+.home-faq details p {
+  color: var(--ah-muted);
+}
+.home-studio {
+  background: #104438;
+  color: #fffaf1;
+  border-radius: 22px;
+  overflow: hidden;
+  grid-template-columns: 1.25fr 1fr;
+  --ah-focus: #ffd7a1;
+}
+.home-studio > div {
+  padding: var(--space) 0 var(--space) var(--space);
+}
+.home-studio .eyebrow {
+  color: #ffc19f;
+}
+.home-studio h2 + p {
+  margin: 18px 0 26px;
+  max-width: 46ch;
+}
+.home-studio .ah-button {
+  background: #fffaf1;
+  color: #104438;
+}
+.home-studio .ah-button:hover {
+  background: #ffe0cb;
+}
+.home-studio img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.home-faq {
+  align-items: start;
+  grid-template-columns: 0.8fr 1.3fr;
+}
+.home-faq h2 {
+  margin-bottom: 12px;
+}
+.home-faq details {
+  border-bottom: 1px solid var(--ah-line);
+}
+.home-faq summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding-block: 18px;
+  font-weight: 600;
+}
+.home-faq summary::-webkit-details-marker {
+  display: none;
+}
+.home-faq summary::after {
+  content: "+";
+  font-size: 24px;
+  color: var(--ah-primary);
+  line-height: 1;
+}
+.home-faq details[open] summary::after {
+  content: "−";
+}
+.home-faq details p {
+  padding-bottom: 20px;
+  max-width: 60ch;
+}
+@media (max-width: 800px) {
+  .home-split,
+  .home-guide ol {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .home-budget > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .home-frame > * {
+    max-height: 310px;
+    width: auto;
+    max-width: 100%;
+  }
+  .home-studio > div {
+    padding: 32px 7% 0;
+  }
+  .home-studio img {
+    height: clamp(170px, 50vw, 300px);
+  }
+}
+@media (max-width: 380px) {
+  .home-budget a {
+    padding: 12px 9px;
+    font-size: 14px;
+  }
+}

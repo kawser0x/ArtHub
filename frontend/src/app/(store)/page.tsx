@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import Discovery from "../../components/Discovery";
+import HomeSections from "./HomeSections";
 
 export default function Home() {
   return (
@@ -59,6 +60,7 @@ export default function Home() {
         </div>
       </section>
       <Discovery />
+      <HomeSections />
     </>
   );
 }
