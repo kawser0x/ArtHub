@@ -1,4 +1,7 @@
 import { archive } from "../admin.js";
+import type { Pool } from "pg";
+import { atomic } from "../payments/ledger.js";
+import { publications } from "./publications.js";
 import { catalogRoutes } from "./catalog.js";
 import type { Router } from "express";
 import type { Query, Authorize } from "../../routes.js";
@@ -9,7 +12,12 @@ import {
   listing,
   publication,
 } from "../../middleware/validate.js";
-export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
+export function artworkRoutes(
+  app: Router,
+  query: Query,
+  authorize: Authorize,
+  pool?: Pool,
+) {
   catalogRoutes(app, query, authorize);
   const values = (a: ReturnType<typeof listing.parse>) => {
     return [
@@ -25,12 +33,25 @@ export function artworkRoutes(app: Router, query: Query, authorize: Authorize) {
     const data = publication.parse(req.body);
     if (data.isPrint === false && data.stock > 1)
       return fail(res, "INVALID_INPUT");
-    const { rows } = await query(
-      `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist,is_print)
+    if (!pool) return fail(res, "DATABASE_UNAVAILABLE");
+    const artist = res.locals.user.id;
+    const result = await atomic(pool, async (db) => {
+      // Serialize publications before counting so concurrent requests cannot claim the same slot.
+      await db.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [artist]);
+      const quota = await publications(
+        (sql, args) => db.query(sql, args),
+        artist,
+      );
+      if (!quota.remaining) return null;
+      return db.query(
+        `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist,is_print)
        SELECT $1,$2,$3,url,id,$5,$6,owner_id,$8 FROM uploads
        WHERE id=$4 AND owner_id=$7 AND purpose='artwork' RETURNING *`,
-      [...values(data), res.locals.user.id, data.isPrint ?? data.stock > 1],
-    );
+        [...values(data), artist, data.isPrint ?? data.stock > 1],
+      );
+    });
+    if (!result) return fail(res, "PUBLICATION_LIMIT");
+    const { rows } = result;
     if (!rows.length) return fail(res, "NOT_FOUND");
     res
       .location("/api/artworks/" + rows[0].id)

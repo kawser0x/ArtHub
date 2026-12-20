@@ -63,6 +63,9 @@ async function setupIdentity(
     db.check,
     identity,
     host,
+    undefined,
+    undefined,
+    db.pool,
   ).listen(0, "127.0.0.1");
   t.after(async () => {
     server.close();
@@ -790,6 +793,24 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
   assert.equal((await request(path)).status,404);
   assert.equal((await request(path,artist,body,"PUT")).status,404);
   assert.deepEqual(await (await request("/me/artworks",artist)).json(),[]);
+  const quota = async () =>
+    (await (await request("/me/artworks?include=allowance", artist)).json()).allowance;
+  assert.deepEqual(await quota(), { used: 1, freeLimit: 5, remaining: 4 });
+  for (let i = 0; i < 3; i++)
+    assert.equal((await request("/artworks", artist, body)).status, 201);
+  const race = await Promise.all([
+    request("/artworks", artist, body),
+    request("/artworks", artist, body),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
+  const sixth = await request("/artworks", artist, body);
+  assert.equal(sixth.status, 409);
+  assert.equal((await sixth.json()).error.code, "PUBLICATION_LIMIT");
+  assert.deepEqual(await quota(), { used: 5, freeLimit: 5, remaining: 0 });
+  const fifth = await race.find((r) => r.status === 201)!.json();
+  assert.equal((await request("/artworks/" + fifth.id, artist, body, "PUT")).status, 200);
+  assert.equal((await request("/artworks", other, body)).status, 404);
+  assert.equal(await db.prisma.artwork.count(), 5);
   assert.equal(calls, 3);
   for (const format of ["jpeg", "webp"] as const) {
     const converted = await sharp(png).toFormat(format).toBuffer();

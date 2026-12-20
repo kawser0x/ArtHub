@@ -43,7 +43,7 @@ export function apiRouter(deps: Dependencies) {
     res.json({ status: "ok" });
   });
   contactRoute(app, deps.sendContact);
-  artworkRoutes(app, deps.query, authorize);
+  artworkRoutes(app, deps.query, authorize, deps.pool);
   uploadRoutes(app, deps.query, authorize, deps.imageHost);
   userRoutes(app, deps.query, authorize);
   paymentRoutes(app, authorize, deps.payments, deps.pool);

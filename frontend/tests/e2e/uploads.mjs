@@ -41,6 +41,7 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
     200,
   );
   await page.goto("/dashboard/artist", { waitUntil: "networkidle" });
+  await page.getByText("5 of 5 left").waitFor();
   const bytes = Buffer.from(
     await page.evaluate(
       () => document.createElement("canvas").toDataURL().split(",")[1],
@@ -94,6 +95,7 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
   await page.getByRole("button", { name: "Publish artwork" }).click();
   const row = page.getByRole("row").filter({ hasText: "Sea breeze" });
   await row.getByText("$29.01").waitFor();
+  await page.getByText("3 of 5 left").waitFor();
   await row.getByText("Edit").click();
   await page.getByRole("heading", { name: "Edit artwork" }).waitFor();
   assert.equal(
@@ -111,9 +113,26 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
   const guest = await browser.newPage({ baseURL: origin });
   await guest.goto("/");
   await guest.getByText("Coast", { exact: true }).click();
-  await guest.getByText("Morning breeze").click();
+  await guest.waitForURL("**/browse?category=Coast");
+  await guest.getByRole("link", { name: "Morning breeze", exact: true }).click();
   await guest.locator("main a[href^='/artists/']").click();
   await guest.getByRole("heading", { name: "Artist", exact: true }).waitFor();
+  const profile = guest.url();
+  for (const width of [320, 375, 640, 768, 1024, 1360]) {
+    await guest.setViewportSize({ width, height: 820 });
+    assert.equal(
+      await guest.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await guest.getByLabel("Category").selectOption("Coast");
+  await guest.getByRole("button", { name: "Apply", exact: true }).click();
+  await guest.waitForURL((url) => url.searchParams.get("category") === "Coast");
+  assert.equal(await guest.getByRole("article").count(), 1);
+  await guest
+    .getByRole("link", { name: "Morning breeze", exact: true })
+    .click();
+  await guest.waitForURL(details);
   for (const [width, count] of [
     [375, 2],
     [640, 3],
@@ -164,4 +183,47 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
     375,
   );
   assert.equal(calls, 3);
+  for (let n = 3; n <= 5; n++) {
+    assert.equal(
+      (
+        await post("artworks", {
+          ...listing,
+          title: "Print " + n,
+          priceCents: n * 100,
+        })
+      ).status(),
+      201,
+    );
+  }
+  assert.equal(
+    (await post("artworks", { ...listing, priceCents: 600 })).status(),
+    409,
+  );
+  await page.goto("/dashboard/artist");
+  await page.getByText("0 of 5 left").waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "+ New artwork" }).count(),
+    0,
+  );
+  for (const size of [10, 20, 30])
+    await page.getByText(size + " more artworks").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    375,
+  );
+  await page.getByRole("link", { name: "View public profile" }).click();
+  await page.waitForURL(profile);
+  await page.locator("article").first().waitFor();
+  assert.equal(await page.getByRole("article").count(), 4);
+  await page.getByLabel("Sort by").selectOption("price_asc");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.waitForURL((url) => url.searchParams.get("sort") === "price_asc");
+  assert.deepEqual(await page.locator("article h3").allTextContents(), [
+    "Print 3",
+    "Print 4",
+    "Print 5",
+    "Study",
+  ]);
+  await page.waitForLoadState("networkidle");
+  await context.close();
 });

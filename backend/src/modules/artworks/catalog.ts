@@ -2,6 +2,7 @@ import type { Router } from "express";
 import type { Query, Authorize } from "../../routes.js";
 import { catalog, resourceId } from "../../middleware/validate.js";
 import { fail } from "../../middleware/errors.js";
+import { publications } from "./publications.js";
 
 const fields =
   "a.id,a.artist,a.title,a.description,a.category,a.price_cents,a.stock,a.is_print,a.image_url,a.created_at,u.name AS artist_name";
@@ -47,21 +48,23 @@ export function catalogRoutes(app: Router, query: Query, authorize: Authorize) {
       .set("X-Total-Count", String(result.total))
       .json(page ? { ...result, page, pageSize: 12 } : result.items);
   });
-  app.get("/me/artworks", authorize("artist"), async (_, res) => {
+  app.get("/me/artworks", authorize("artist"), async (req, res) => {
+    const artist = res.locals.user.id;
+    const { rows } = await query(
+      "SELECT " +
+        fields +
+        ",a.upload_id,a.held,a.sold_original" +
+        source +
+        " AND a.artist=$1 ORDER BY " +
+        newest,
+      [artist],
+    );
     res
       .set("Cache-Control", "private, no-store")
       .json(
-        (
-          await query(
-            "SELECT " +
-              fields +
-              ",a.upload_id,a.held,a.sold_original" +
-              source +
-              " AND a.artist=$1 ORDER BY " +
-              newest,
-            [res.locals.user.id],
-          )
-        ).rows,
+        req.query.include === "allowance"
+          ? { items: rows, allowance: await publications(query, artist) }
+          : rows,
       );
   });
   app.get("/artworks/:id", async (req, res) => {
@@ -73,7 +76,14 @@ export function catalogRoutes(app: Router, query: Query, authorize: Authorize) {
   });
   app.get("/artists/:id", async (req, res) => {
     const { rows } = await query(
-      "SELECT id,name,image FROM users WHERE id=$1 AND role='artist' AND EXISTS (SELECT 1 FROM artworks WHERE artist=users.id AND removed_at IS NULL)",
+      req.query.include === "portfolio"
+        ? `SELECT u.id,u.name,u.image,
+       count(*)::int AS works,
+       (count(*) FILTER (WHERE a.stock > a.held))::int AS available,
+       array_agg(DISTINCT a.category ORDER BY a.category) AS categories
+       FROM users u JOIN artworks a ON a.artist=u.id
+       WHERE u.id=$1 AND u.role='artist' AND a.removed_at IS NULL GROUP BY u.id`
+        : "SELECT id,name,image FROM users WHERE id=$1 AND role='artist' AND EXISTS (SELECT 1 FROM artworks WHERE artist=users.id AND removed_at IS NULL)",
       [resourceId.parse(req.params.id)],
     );
     if (!rows.length) return fail(res, "NOT_FOUND");

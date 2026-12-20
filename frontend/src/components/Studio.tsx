@@ -40,7 +40,15 @@ export function Remove({ item, done }: { item: Artwork; done?: () => void }) {
     </>
   );
 }
-function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
+function Editor({
+  item,
+  onSaved,
+  onLimit,
+}: {
+  item?: Artwork;
+  onSaved: () => void;
+  onLimit?: () => void;
+}) {
   const [isPrint, setPrint] = useState(item?.is_print ?? false);
   const [pending, setPending] = useState(false);
   const [upload, setUpload] = useState(item?.upload_id);
@@ -75,6 +83,14 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
         }),
       });
       if (!res.ok) {
+        if (
+          onLimit &&
+          res.status === 409 &&
+          (await res.json()).error?.code === "PUBLICATION_LIMIT"
+        ) {
+          onLimit();
+          return;
+        }
         setError(
           res.status === 401
             ? "Sign in again before saving."
@@ -198,7 +214,54 @@ function Editor({ item, onSaved }: { item?: Artwork; onSaved: () => void }) {
     </form>
   );
 }
+type Allowance = { used: number; freeLimit: number; remaining: number };
+
+function PublishingStatus({ quota }: { quota: Allowance }) {
+  return (
+    <div className="studio-quota">
+      <div>
+        <h3>Free publications</h3>
+        <strong>
+          {quota.remaining} of {quota.freeLimit} left
+        </strong>
+      </div>
+      <progress
+        aria-label="Free publications used"
+        value={Math.min(quota.used, quota.freeLimit)}
+        max={quota.freeLimit}
+      />
+      <p>
+        Your first {quota.freeLimit} artworks are free, once per artist. Edits
+        and image previews are free. Removing a work won’t restore a credit.
+      </p>
+      {!quota.remaining && (
+        <section className="studio-packs">
+          <h3>Suggested publishing packs</h3>
+          <p>
+            You’ve used all your free publications. These one-time packs are
+            proposed prices only. Purchases aren’t available yet.
+          </p>
+          <ul>
+            {[
+              [10, 5],
+              [20, 8],
+              [30, 10],
+            ].map(([size, price]) => (
+              <li key={size}>
+                <strong>{size} more artworks</strong>
+                <span>${price} USD</span>
+              </li>
+            ))}
+          </ul>
+          <Link href="/contact">Ask about publishing packs →</Link>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export default function Studio({ editId }: { editId?: string }) {
+  const [quota, setQuota] = useState<Allowance>();
   const router = useRouter();
   const [rows, setRows] =
     useState<(Artwork & { held: number; sold_original: boolean })[]>();
@@ -210,13 +273,20 @@ export default function Studio({ editId }: { editId?: string }) {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/me/artworks", { signal: controller.signal, cache: "no-store" })
+    fetch("/api/me/artworks?include=allowance", {
+      signal: controller.signal,
+      cache: "no-store",
+    })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
       })
       .then((data) => {
-        if (!controller.signal.aborted) setRows(data);
+        if (!controller.signal.aborted) {
+          if (!data.allowance || !Array.isArray(data.items)) throw Error();
+          setQuota(data.allowance);
+          setRows(data.items);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
@@ -257,7 +327,8 @@ export default function Studio({ editId }: { editId?: string }) {
       ))
     );
   }
-  const expanded = creating ?? rows?.length === 0;
+  const canPublish = !!rows && !!quota?.remaining;
+  const expanded = canPublish && (creating ?? rows.length === 0);
   const filtered = rows?.filter((a) =>
     (a.title + " " + a.category)
       .toLowerCase()
@@ -267,30 +338,43 @@ export default function Studio({ editId }: { editId?: string }) {
     <section id="collection-panel">
       <div className="member-heading">
         <h2>My artworks {rows && <small>{rows.length}</small>}</h2>
-        <button
-          type="button"
-          className="ah-button"
-          aria-expanded={expanded}
-          aria-controls="new-work"
-          onClick={() => setCreating(!expanded)}
-        >
-          {expanded ? "Hide form" : "+ New artwork"}
-        </button>
+        {!!rows?.length && (
+          <Link className="underline" href={"/artists/" + rows[0].artist}>
+            View public profile
+          </Link>
+        )}
+        {canPublish && (
+          <button
+            type="button"
+            className="ah-button"
+            aria-expanded={expanded}
+            aria-controls="new-work"
+            onClick={() => setCreating(!expanded)}
+          >
+            {expanded ? "Hide form" : "+ New artwork"}
+          </button>
+        )}
       </div>
+      {quota && <PublishingStatus quota={quota} />}
       <div id="new-work" hidden={!expanded}>
-        <Editor
-          key={published}
-          onSaved={() => {
-            setPublished((n) => n + 1);
-            setCreating(false);
-            setSearch("");
-            reload("Artwork published.");
-          }}
-        />
+        {canPublish && (
+          <Editor
+            key={published}
+            onLimit={() =>
+              reload("Your last free publication was used in another session.")
+            }
+            onSaved={() => {
+              setPublished((n) => n + 1);
+              setCreating(false);
+              setSearch("");
+              reload("Artwork published.");
+            }}
+          />
+        )}
       </div>
       {notice && <p role="status">{notice}</p>}
       {status}
-      {rows?.length === 0 && <p>You haven’t published any artwork yet.</p>}
+      {rows?.length === 0 && <p>No artworks currently listed.</p>}
       {!!rows?.length && (
         <>
           <div className="studio-tools">

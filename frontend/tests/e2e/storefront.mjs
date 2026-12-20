@@ -22,6 +22,15 @@ test("home search, browse filters, paging, artwork preview and guest actions", a
   const link = (name) => page.getByRole("link", { name, exact: true });
   const see = (text) => page.getByText(text, { exact: true }).first().waitFor();
   const apply = async () => button("Apply filters").click();
+  await page.goto("/artists/" + artist.id + "?category=Coast&sort=price_asc");
+  await see("Page 1 of 2");
+  await link("Next").click();
+  await see("Page 2 of 2");
+  await link("Bay 13").waitFor();
+  assert.equal(await page.getByLabel("Category").inputValue(), "Coast");
+  assert.equal(await page.getByLabel("Sort by").inputValue(), "price_asc");
+  await link("Previous").click();
+  await see("Page 1 of 2");
   await page.goto("/");
   const extras = page.locator(".home-extras");
   assert.equal(await extras.locator("section").count(), 5);

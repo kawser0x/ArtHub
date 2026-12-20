@@ -73,6 +73,11 @@ test("Prisma and the SQL routes share a fresh PostgreSQL database", async (t) =>
   assert.equal(discovery.featured.length, 6);
   const artist = await (await get("artists/" + initial[0].artistId)).json();
   assert.deepEqual(Object.keys(artist).sort(), ["id", "image", "name"]);
+  const profile = await (await get("artists/" + artist.id + "?include=portfolio")).json();
+  const works = initial.filter((a) => a.artistId === artist.id);
+  assert.equal(profile.works, works.length);
+  assert.equal(profile.available, works.filter((a) => a.stock > a.held).length);
+  assert.deepEqual(profile.categories, [...new Set(works.map((a) => a.category))].sort());
   await pg.query(
     "INSERT INTO artworks(artist,title,description,category,image_url,price_cents,stock) SELECT $1,'Series '||n,'','Ink','/art/tide.svg',n,1 FROM generate_series(1,7) n",
     [artist.id],
