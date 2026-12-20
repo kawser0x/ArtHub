@@ -69,11 +69,19 @@ test("login, role boundaries, session refresh, logout and Google cancellation", 
     }
     const second = await context.newPage();
     await second.goto(path, { waitUntil: "networkidle" });
-    if (role === "artist") {
+    async function openNavigation() {
       await page.goto("/", { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Menu" }).click();
-      await page.getByRole("link", { name: "Artist dashboard" }).waitFor();
+      if (role === "artist")
+        await page.getByRole("button", { name: "Menu" }).click();
+      const link = page.locator('header a[href="' + path + '"]:visible');
+      await link.waitFor();
+      assert.equal(await page.locator('header a[href="/login"]').count(), 0);
+      return link;
     }
+    await (await openNavigation()).click();
+    await page.waitForURL(origin + path);
+    await heading.waitFor();
+    await openNavigation();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL(origin + "/login");
     await second.waitForURL(origin + "/login");

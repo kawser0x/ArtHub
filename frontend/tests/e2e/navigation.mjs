@@ -12,7 +12,7 @@ try {
   const press = (key) => page.keyboard.press(key);
   const focused = async (selector) =>
     assert.equal(await page.locator(selector + ":focus").count(), 1, selector);
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 900, 899, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     await page.getByRole("article").first().waitFor();
@@ -26,7 +26,7 @@ try {
     await press("Tab");
     await focused("header .brand");
     await press("Tab");
-    if (width === 390) {
+    if (width < 900) {
       await focused(".mobile-nav button");
       await press("Enter");
       await page.locator("dialog[open]").waitFor();
@@ -45,13 +45,39 @@ try {
     await page.waitForURL("**/browse");
     await page
       .locator('header nav a[aria-current="page"][href="/browse"]:visible')
-      .waitFor({ state: width === 390 ? "hidden" : "visible" });
+      .waitFor({ state: width < 900 ? "hidden" : "visible" });
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await page.getByRole("searchbox").focus();
     await press("Tab");
     await focused('input[name="category"]');
     console.log(width, "keyboard navigation passed");
   }
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const drawer = page.getByRole("dialog", { name: "Site navigation" });
+  await menu.click();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await focused(".mobile-nav button");
+  await menu.click();
+  await page.mouse.click(5, 100);
+  await drawer.waitFor({ state: "hidden" });
+  await menu.click();
+  await page.setViewportSize({ width: 900, height: 600 });
+  await drawer.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 375, height: 320 });
+  await menu.click();
+  await drawer.getByText("Privacy policy").click();
+  await page.waitForURL("**/privacy");
+  await page.locator('footer a[href="#top"]').click();
+  await page.waitForURL("**/privacy#top");
+  await focused("#top");
+  await page.locator('footer a[href="/contact"]').click();
+  await page.waitForURL("**/contact");
+  await page.locator("footer .brand").click();
+  await page.waitForURL((url) => url.pathname === "/");
+  await page.locator(".site-footer .footer-studio a").click();
+  await page.waitForURL("**/register?role=artist");
+  assert.ok(await page.locator('input[value="artist"]').isChecked());
+  await page.goto("/");
   const hrefs = await page
     .locator("header a, footer a")
     .evaluateAll((nodes) => nodes.map((a) => a.getAttribute("href")));
