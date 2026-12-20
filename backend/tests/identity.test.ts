@@ -544,7 +544,8 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
   await source.close();
   const pg = new PGlite({ loadDataDir: backup });
   assert.deepEqual(await snapshot(pg), before);
-  await pg.exec(migration("0005_account_cutover")); await pg.exec(migration("0006_discovery")); await pg.exec(migration("0007_payments")); await pg.exec(migration("0008_marketplace")); await pg.exec(migration("0009_admin"));
+  for (const dir of readdirSync("prisma/migrations").sort())
+    if (/^\d+_/.test(dir) && dir >= "0005_") await pg.exec(migration(dir));
   assert.deepEqual(await snapshot(pg), before);
   const { db, request, resets, verificationLink, base } = await setupIdentity(
     t,
@@ -795,7 +796,7 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
   assert.deepEqual(await (await request("/me/artworks",artist)).json(),[]);
   const quota = async () =>
     (await (await request("/me/artworks?include=allowance", artist)).json()).allowance;
-  assert.deepEqual(await quota(), { used: 1, freeLimit: 5, remaining: 4 });
+  assert.deepEqual(await quota(), { used: 1, freeLimit: 5, purchased: 0, remaining: 4 });
   for (let i = 0; i < 3; i++)
     assert.equal((await request("/artworks", artist, body)).status, 201);
   const race = await Promise.all([
@@ -806,7 +807,7 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
   const sixth = await request("/artworks", artist, body);
   assert.equal(sixth.status, 409);
   assert.equal((await sixth.json()).error.code, "PUBLICATION_LIMIT");
-  assert.deepEqual(await quota(), { used: 5, freeLimit: 5, remaining: 0 });
+  assert.deepEqual(await quota(), { used: 5, freeLimit: 5, purchased: 0, remaining: 0 });
   const fifth = await race.find((r) => r.status === 201)!.json();
   assert.equal((await request("/artworks/" + fifth.id, artist, body, "PUT")).status, 200);
   assert.equal((await request("/artworks", other, body)).status, 404);

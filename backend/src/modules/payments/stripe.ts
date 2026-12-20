@@ -32,7 +32,11 @@ export class Payments {
   async start(h: Hold) {
     if (h.session_id || h.status !== "pending") return h;
     const metadata = { hold: h.id, buyer: h.buyer };
-    const path = h.plan ? "/dashboard/subscription" : "/checkout";
+    const path = h.pack_size
+      ? "/dashboard/artist"
+      : h.plan
+        ? "/dashboard/subscription"
+        : "/checkout";
     const line = h.plan
       ? { price: this.ids[h.plan] }
       : {
@@ -46,6 +50,7 @@ export class Payments {
       {
         mode: h.plan ? "subscription" : "payment",
         allowed_payment_method_types: ["card"],
+        ...(h.pack_size ? { adaptive_pricing: { enabled: false } } : {}),
         client_reference_id: h.buyer,
         metadata,
         ...(h.plan ? { subscription_data: { metadata } } : {}),
@@ -54,10 +59,21 @@ export class Payments {
         success_url:
           this.base +
           path +
-          (h.plan ? "?checkout=" : "/return?checkout=") +
+          (h.pack_size
+            ? "?pack="
+            : h.plan
+              ? "?checkout="
+              : "/return?checkout=") +
           h.id,
         cancel_url:
-          this.base + path + (h.plan ? "?cancel=" : "/cancel?checkout=") + h.id,
+          this.base +
+          path +
+          (h.pack_size
+            ? "?packCancel="
+            : h.plan
+              ? "?cancel="
+              : "/cancel?checkout=") +
+          h.id,
       },
       { idempotencyKey: h.id },
     );
@@ -208,7 +224,14 @@ export class Payments {
       if (s.status !== "complete" || s.payment_status !== "paid") return;
       if (s.amount_total !== h.amount || s.currency !== "usd")
         throw Error("Payment mismatch");
-      if (h.artwork) {
+      if (h.pack_size) {
+        if (typeof s.payment_intent !== "string")
+          throw Error("Missing payment");
+        await db.query(
+          "INSERT INTO payment_transactions(payment_id,buyer,pack_order,amount,currency) VALUES($1,$2,$3,$4,'usd')",
+          [s.payment_intent, h.buyer, h.id, h.amount],
+        );
+      } else if (h.artwork) {
         if (typeof s.payment_intent !== "string")
           throw Error("Missing payment");
         await db.query(

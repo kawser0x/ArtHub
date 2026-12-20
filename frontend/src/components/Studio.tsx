@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { notify } from "./Toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -214,52 +214,103 @@ function Editor({
     </form>
   );
 }
-type Allowance = { used: number; freeLimit: number; remaining: number };
+type Allowance = {
+  used: number;
+  freeLimit: number;
+  remaining: number;
+  purchased: number;
+  packs: Record<string, number>;
+};
 
 function PublishingStatus({ quota }: { quota: Allowance }) {
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState("");
+  const keys = useRef<Record<string, string>>({});
+  async function buy(size: string) {
+    if (busy) return;
+    setBusy(size);
+    setError("");
+    try {
+      const key = (keys.current[size] ??= crypto.randomUUID());
+      const response = await fetch("/api/publishing-packs/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+        body: JSON.stringify({ pack: Number(size) }),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (!response.ok) throw Error();
+      const order = await response.json();
+      if (order.status === "paid") {
+        window.location.replace("/dashboard/artist?pack=" + order.id);
+        return;
+      }
+      if (order.status === "expired") {
+        delete keys.current[size];
+        setError("Checkout expired. Choose the pack again.");
+        setBusy(undefined);
+        return;
+      }
+      const url = new URL(order.url);
+      if (url.origin !== "https://checkout.stripe.com") throw Error();
+      window.location.assign(url.href);
+    } catch {
+      setError("Couldn’t open Stripe. Select the same pack to retry.");
+      setBusy(undefined);
+    }
+  }
+  const free = Math.max(0, quota.freeLimit - quota.used);
   return (
-    <div className="studio-quota">
+    <div className="studio-quota" id="publishing">
       <div>
         <h3>Free publications</h3>
         <strong>
-          {quota.remaining} of {quota.freeLimit} left
+          {free} of {quota.freeLimit} left
         </strong>
       </div>
       <progress
         aria-label="Free publications used"
-        value={Math.min(quota.used, quota.freeLimit)}
+        value={quota.freeLimit - free}
         max={quota.freeLimit}
       />
       <p>
-        Your first {quota.freeLimit} artworks are free, once per artist. Edits
-        and image previews are free. Removing a work won’t restore a credit.
+        Your first {quota.freeLimit} artworks are free. Edits cost nothing.
+        Removing a work won’t restore a credit.
       </p>
-      {!quota.remaining && (
-        <section className="studio-packs">
-          <h3>Suggested publishing packs</h3>
-          <p>
-            You’ve used all your free publications. These one-time packs are
-            proposed prices only. Purchases aren’t available yet.
-          </p>
-          <ul>
-            {[
-              [10, 5],
-              [20, 8],
-              [30, 10],
-            ].map(([size, price]) => (
-              <li key={size}>
-                <strong>{size} more artworks</strong>
-                <span>${price} USD</span>
-              </li>
-            ))}
-          </ul>
-          <Link href="/contact">Ask about publishing packs →</Link>
-        </section>
+      {quota.purchased > 0 && (
+        <p>
+          <strong>{quota.remaining} publications remaining</strong> ·{" "}
+          {quota.purchased} credits purchased
+        </p>
       )}
+      <section className="studio-packs">
+        <h3>Publishing packs</h3>
+        <p>
+          One-time payments in USD. Credits never expire. Free publications are
+          used first.
+        </p>
+        <ul>
+          {Object.entries(quota.packs).map(([size, price]) => (
+            <li key={size}>
+              <strong>{size} more artworks</strong>
+              <span>
+                <Price cents={price} />
+              </span>
+              <button
+                className="ah-button"
+                disabled={!!busy}
+                onClick={() => void buy(size)}
+                aria-label={"Buy " + size + " publications"}
+              >
+                {busy === size ? "Opening Stripe…" : "Buy with Stripe"}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {error && <p role="alert">{error}</p>}
+      </section>
     </div>
   );
 }
-
 export default function Studio({ editId }: { editId?: string }) {
   const [quota, setQuota] = useState<Allowance>();
   const router = useRouter();
@@ -273,10 +324,52 @@ export default function Studio({ editId }: { editId?: string }) {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/me/artworks?include=allowance", {
-      signal: controller.signal,
-      cache: "no-store",
-    })
+    async function checkReturn() {
+      const url = new URL(window.location.href);
+      const pack = url.searchParams.get("pack");
+      if (!pack && !url.searchParams.has("packCancel")) return;
+      let message = "Checkout canceled. No credits were added.";
+      if (pack) {
+        const response = await fetch(
+          "/api/publishing-packs/" + encodeURIComponent(pack) + "/verify",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (result.status === "pending") {
+          if (!controller.signal.aborted)
+            setNotice("Payment pending. Refresh to check your balance.");
+          return;
+        }
+        message =
+          result.status === "paid"
+            ? "Payment verified. " + result.pack + " publishing credits added."
+            : "Checkout expired. No credits were added.";
+      }
+      if (controller.signal.aborted) return;
+      setNotice(message);
+      url.searchParams.delete("pack");
+      url.searchParams.delete("packCancel");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    checkReturn()
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setNotice(
+            "Couldn’t verify checkout. Refresh to retry before paying again.",
+          );
+      })
+      .then(() =>
+        fetch("/api/me/artworks?include=allowance", {
+          signal: controller.signal,
+          cache: "no-store",
+        }),
+      )
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
@@ -284,7 +377,7 @@ export default function Studio({ editId }: { editId?: string }) {
       .then((data) => {
         if (!controller.signal.aborted) {
           if (!data.allowance || !Array.isArray(data.items)) throw Error();
-          setQuota(data.allowance);
+          setQuota({ ...data.allowance, packs: data.packs });
           setRows(data.items);
         }
       })
@@ -355,13 +448,18 @@ export default function Studio({ editId }: { editId?: string }) {
           </button>
         )}
       </div>
+      {notice && (
+        <p role="status" className="pack-notice">
+          {notice}
+        </p>
+      )}
       {quota && <PublishingStatus quota={quota} />}
       <div id="new-work" hidden={!expanded}>
         {canPublish && (
           <Editor
             key={published}
             onLimit={() =>
-              reload("Your last free publication was used in another session.")
+              reload("No publications left. Choose a pack to publish more.")
             }
             onSaved={() => {
               setPublished((n) => n + 1);
@@ -372,7 +470,7 @@ export default function Studio({ editId }: { editId?: string }) {
           />
         )}
       </div>
-      {notice && <p role="status">{notice}</p>}
+
       {status}
       {rows?.length === 0 && <p>No artworks currently listed.</p>}
       {!!rows?.length && (

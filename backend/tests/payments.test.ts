@@ -94,6 +94,17 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     ) => {
       calls++;
       assert.equal(params.metadata?.hold, opts.idempotencyKey);
+      if (params.client_reference_id === c.id) {
+        const amount = params.line_items?.[0].price_data?.unit_amount;
+        assert.equal(params.mode, "payment");
+        assert.match(params.success_url!, /dashboard\/artist\?pack=/);
+        return {
+          id: "cs_pack_" + amount,
+          url: "https://checkout.stripe.com/example",
+          amount_total: amount,
+          currency: "usd",
+        };
+      }
       assert.equal(params.client_reference_id, a.id);
       if (params.mode === "payment")
         assert.equal(params.line_items?.[0].price_data?.unit_amount, 2901);
@@ -464,4 +475,67 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal((await summary()).used, 0);
   assert.equal((await history("purchases")).items[0].status, "refunded");
   assert.equal((await history("purchases")).totalCents, 0);
+  const buyPack = (pack: number, key = "pack-key-" + pack) =>
+    post({ pack }, key, "/publishing-packs/checkout");
+  assert.equal((await buyPack(10)).status, 403);
+  viewer = c.id;
+  assert.equal((await buyPack(11)).status, 400);
+  assert.equal(
+    (
+      await post(
+        { pack: 10, amount: 1 },
+        "fakeprice",
+        "/publishing-packs/checkout",
+      )
+    ).status,
+    400,
+  );
+  const quota = async () =>
+    (await get("me/artworks?include=allowance")).allowance;
+  const initial = (await quota()).remaining;
+  let credits = 0;
+  for (const [size, amount] of [
+    [10, 5000],
+    [20, 8000],
+    [30, 10000],
+  ]) {
+    const order = await (await buyPack(size)).json();
+    assert.equal(order.amount, amount);
+    assert.equal((await (await buyPack(size)).json()).id, order.id);
+    assert.equal((await quota()).remaining, initial + credits);
+    viewer = another.id;
+    assert.equal(
+      (
+        await post(
+          {},
+          "verifyorder",
+          "/publishing-packs/" + order.id + "/verify",
+        )
+      ).status,
+      404,
+    );
+    viewer = c.id;
+    const paid = {
+      ...session,
+      id: "cs_pack_" + amount,
+      amount_total: amount,
+      payment_intent: "pi_pack_" + size,
+      client_reference_id: c.id,
+      metadata: { hold: order.id, buyer: c.id },
+    };
+    assert.equal(await send({ ...paid, amount_total: 1 }, "wrong" + size), 500);
+    assert.equal(
+      await send({ ...paid, payment_status: "unpaid" }, "unpaid" + size),
+      200,
+    );
+    assert.equal((await quota()).remaining, initial + credits);
+    assert.equal(await send(paid, "paid" + size), 200);
+    assert.equal(await send(paid, "paid" + size), 200);
+    assert.equal(await send(paid, "again" + size), 200);
+    credits += size;
+    assert.equal((await quota()).remaining, initial + credits);
+  }
+  viewer = admin.id;
+  assert.equal((await get("admin/analytics")).packs, 23000);
+  assert.equal((await get("admin/transactions?kind=pack")).items.length, 3);
 });

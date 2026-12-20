@@ -1,10 +1,13 @@
 import type { Pool, PoolClient } from "pg";
 export const prices = { pro: 999, premium: 1999 };
+export const packPrices = { 10: 5000, 20: 8000, 30: 10000 };
+export type PackSize = keyof typeof packPrices;
 export type Plan = keyof typeof prices;
 export type Hold = {
   id: string;
   buyer: string;
   artwork: string | null;
+  pack_size: PackSize | null;
   plan: Plan | null;
   amount: number;
   label: string;
@@ -68,7 +71,8 @@ export async function allowance(db: PoolClient, buyer: string) {
     [buyer, start, end],
   );
   const limit = plan === "premium" ? null : plan === "pro" ? 9 : 3;
-  const managed = !!sub && !["canceled", "incomplete_expired"].includes(sub.status);
+  const managed =
+    !!sub && !["canceled", "incomplete_expired"].includes(sub.status);
   return {
     asOf: u.today,
     plan,
@@ -87,10 +91,10 @@ export function reserve(
   pool: Pool,
   buyer: string,
   key: string,
-  target: { artworkId: string } | { plan: Plan },
+  target: { artworkId: string } | { plan: Plan } | { pack: PackSize },
 ) {
   return atomic(pool, async (db) => {
-    const quota = await allowance(db, buyer);
+    await db.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [buyer]);
     const {
       rows: [old],
     } = await db.query<Hold>(
@@ -99,7 +103,25 @@ export function reserve(
     );
     const art = "artworkId" in target ? target.artworkId : null;
     const plan = "plan" in target ? target.plan : null;
-    if (old) return old.artwork === art && old.plan === plan ? old : null;
+    const pack = "pack" in target ? target.pack : null;
+    if (old)
+      return old.artwork === art && old.plan === plan && old.pack_size === pack
+        ? old
+        : null;
+    if (pack) {
+      const result = await db.query<Hold>(
+        "INSERT INTO checkout_holds(buyer,request_key,pack_size,amount,label) VALUES($1,$2,$3,$4,$5) RETURNING *",
+        [
+          buyer,
+          key,
+          pack,
+          packPrices[pack],
+          "ArtHub · " + pack + " artwork publications",
+        ],
+      );
+      return result.rows[0];
+    }
+    const quota = await allowance(db, buyer);
     let amount: number, label: string;
     if (plan) {
       if (

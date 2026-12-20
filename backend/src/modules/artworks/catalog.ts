@@ -3,6 +3,7 @@ import type { Query, Authorize } from "../../routes.js";
 import { catalog, resourceId } from "../../middleware/validate.js";
 import { fail } from "../../middleware/errors.js";
 import { publications } from "./publications.js";
+import { packPrices } from "../payments/ledger.js";
 
 const fields =
   "a.id,a.artist,a.title,a.description,a.category,a.price_cents,a.stock,a.is_print,a.image_url,a.created_at,u.name AS artist_name";
@@ -63,7 +64,7 @@ export function catalogRoutes(app: Router, query: Query, authorize: Authorize) {
       .set("Cache-Control", "private, no-store")
       .json(
         req.query.include === "allowance"
-          ? { items: rows, allowance: await publications(query, artist) }
+          ? { items: rows, allowance: await publications(query, artist), packs: packPrices }
           : rows,
       );
   });

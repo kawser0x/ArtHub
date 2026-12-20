@@ -50,6 +50,7 @@ type Metrics = {
   sold: number;
   revenue: number;
   artwork: number;
+  packs: number;
   months: Series[];
   categories: Series[];
 };
@@ -177,7 +178,11 @@ function Overview({ data }: { data: Metrics }) {
             Artwork <Price cents={data.artwork} />
           </p>
           <p>
-            Subscriptions <Price cents={data.revenue - data.artwork} />
+            Subscriptions{" "}
+            <Price cents={data.revenue - data.artwork - data.packs} />
+          </p>
+          <p>
+            Publishing packs <Price cents={data.packs} />
           </p>
         </section>
         <div className="space-y-4 min-w-0">
@@ -559,6 +564,7 @@ function Panel({ tab }: { tab: Tab }) {
                   <option value="">All types</option>
                   <option value="artwork">Artwork</option>
                   <option value="subscription">Subscription</option>
+                  <option value="pack">Publishing pack</option>
                 </select>
               </label>
               <label>

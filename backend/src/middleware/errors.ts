@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 
 const failures = {
-  PUBLICATION_LIMIT: [409, "All five free publications have been used. Review the proposed packs in your studio."],
+  PUBLICATION_LIMIT: [409, "No publications remaining. Choose a publishing pack in your studio."],
   CONTACT_UNAVAILABLE: [503, "Unable to send your message. Please try again later."],
   COMMENTS_UNAVAILABLE: [503, "Comments are temporarily unavailable."],
   BILLING_UNAVAILABLE: [

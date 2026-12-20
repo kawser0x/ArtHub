@@ -428,3 +428,16 @@ main.wrap.info.member-dashboard {
     grid-template-columns: 1fr;
   }
 }
+.studio-packs .ah-button {
+  width: 100%;
+}
+.studio-packs .ah-button:disabled {
+  opacity: 0.65;
+}
+.pack-notice {
+  background: var(--ah-selected);
+  color: var(--ah-primary);
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}

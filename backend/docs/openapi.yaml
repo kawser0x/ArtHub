@@ -96,7 +96,7 @@ paths:
         - {name: q, in: query, description: Payment ID or buyer name or artwork title, schema: {type: string, maxLength: 120}}
         - {name: refund, in: query, schema: {type: string, enum: [succeeded, pending, failed]}}
         - {name: page, in: query, schema: {type: integer, minimum: 1}}
-        - {name: kind, in: query, schema: {type: string, enum: [artwork, subscription]}}
+        - {name: kind, in: query, schema: {type: string, enum: [artwork, subscription, pack]}}
         - {name: from, in: query, schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
       responses:
@@ -164,6 +164,42 @@ paths:
       responses:
         '204': {description: Deleted}
         '404': {description: No visible comment by this buyer}
+  /publishing-packs/checkout:
+    post:
+      summary: Start a one-time Stripe Checkout for a verified artist
+      description: 10, 20 and 30 publishing credits cost 50, 80 and 100 USD respectively.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 8, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pack]
+              properties:
+                pack: {type: integer, enum: [10, 20, 30]}
+      responses:
+        '200': {description: "Order ID, pack size, amount in cents, status and pending checkout URL"}
+        '400': {description: Invalid pack or key}
+        '403': {description: Artist role required}
+        '409': {description: Key already used for another product}
+        '503': {description: Retry with the same key}
+  /publishing-packs/{id}/verify:
+    post:
+      summary: Verify the artist's order against Stripe and return its status
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: "Pending, paid or expired order. Only paid orders add credits."}
+        '404': {description: No matching order owned by this artist}
+        '503': {description: Stripe verification temporarily unavailable}
   /checkout:
     post:
       summary: Reserve one artwork at its stored USD price for a verified buyer
@@ -582,9 +618,11 @@ paths:
   /me/artworks:
     get:
       summary: List active listings owned by the verified artist including upload IDs
+      parameters:
+        - {name: include, in: query, schema: {type: string, enum: [allowance]}}
       responses:
         '200':
-          description: Owned artwork array
+          description: Owned artwork array, or items, allowance and pack prices in USD cents with include=allowance
   /artists/{id}:
     get:
       summary: Public artist profile

@@ -94,6 +94,10 @@ Set `CONTACT_TO` to a monitored inbox alongside the existing SMTP settings and r
 
 ## Stripe and billing
 
+Run `npm run db:migrate` before starting the API. Migration 0012 adds one-time publishing packs. Artists receive five lifetime publications and can buy 10 for $50, 20 for $80 or 30 for $100. Stripe Checkout uses the USD amounts from the server. No extra Stripe price IDs are needed. Free credits are used first and purchased credits accumulate without expiry. An edit costs nothing and archiving never restores a credit. Artworks already above the free limit at migration time do not consume future packs.
+
+The artist dashboard checks the private order on return. Signed checkout events and the reconciliation worker can settle the same order if the browser closes. Only a paid order contributes credits. The admin transaction filter `kind=pack` reports these purchases separately. The artwork refund workflow does not cover publishing packs.
+
 Apply migrations through 0009_admin with npm run db:migrate before starting the persistent server. Review historical editions before enabling purchases. Multi-stock, print-category and seeded-sales listings migrate as prints. Other existing listings become originals. Set isPrint at publication. Editing reserved works and restocking sold originals are blocked.
 
 Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.

@@ -27,6 +27,7 @@ function view(h: Hold) {
   return {
     id: h.id,
     artworkId: h.artwork,
+    pack: h.pack_size,
     title: h.label,
     status: h.status,
     amount: h.amount,
@@ -47,6 +48,69 @@ export function paymentRoutes(
     next();
   };
   const buyer = auth("buyer");
+  const artist = auth("artist");
+  app.post(
+    "/publishing-packs/checkout",
+    artist,
+    ready,
+    requireJson,
+    async (req, res) => {
+      const key = z
+        .string()
+        .regex(/^[\w-]{8,128}$/)
+        .parse(req.get("Idempotency-Key"));
+      const target = z
+        .strictObject({
+          pack: z.union([z.literal(10), z.literal(20), z.literal(30)]),
+        })
+        .parse(req.body);
+      const hold = await reserve(
+        service!.pool,
+        res.locals.user.id,
+        key,
+        target,
+      );
+      if (!hold) return fail(res, "CHECKOUT_CONFLICT");
+      try {
+        res.json(view(await service!.start(hold)));
+      } catch {
+        fail(res, "BILLING_UNAVAILABLE");
+      }
+    },
+  );
+  app.post(
+    "/publishing-packs/:id/verify",
+    artist,
+    ready,
+    requireJson,
+    async (req, res) => {
+      const args = [resourceId.parse(req.params.id), res.locals.user.id];
+      const lookup = async () =>
+        (
+          await service!.pool.query<Hold>(
+            "SELECT * FROM checkout_holds WHERE id=$1 AND buyer=$2 AND pack_size IS NOT NULL",
+            args,
+          )
+        ).rows[0];
+      const hold = await lookup();
+      if (!hold) return fail(res, "NOT_FOUND");
+      if (hold.status === "pending" && hold.session_id) {
+        try {
+          const session = await service!.stripe.checkout.sessions.retrieve(
+            hold.session_id,
+          );
+          if (session.status === "expired" || session.payment_status === "paid")
+            await service!.settle(
+              session,
+              "sync:" + session.id + ":" + session.status,
+            );
+        } catch {
+          return fail(res, "BILLING_UNAVAILABLE");
+        }
+      }
+      res.json(view(await lookup()));
+    },
+  );
   app.post(
     "/admin/purchases/:id/refund",
     auth("admin"),
@@ -114,7 +178,7 @@ export function paymentRoutes(
     const {
       rows: [h],
     } = await service!.pool.query<Hold>(
-      "SELECT * FROM checkout_holds WHERE id=$1 AND buyer=$2",
+      "SELECT * FROM checkout_holds WHERE id=$1 AND buyer=$2 AND pack_size IS NULL",
       [resourceId.parse(req.params.id), res.locals.user.id],
     );
     if (!h) return fail(res, "NOT_FOUND");

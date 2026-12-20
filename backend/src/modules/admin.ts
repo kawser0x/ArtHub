@@ -9,7 +9,7 @@ const filters = z
   .object({
     q: z.string().trim().max(120).default(""),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
-    kind: z.enum(["artwork", "subscription"]).optional(),
+    kind: z.enum(["artwork", "subscription", "pack"]).optional(),
     role: role.optional(),
     refund: z.enum(["succeeded", "failed", "pending"]).optional(),
     from: z.iso.date().optional(),
@@ -20,12 +20,12 @@ const lists = {
   users: `SELECT id,name,email,role,email_verified,created_at FROM users WHERE strpos(lower(name||' '||email),lower($1))>0 AND ($3::text IS NULL OR role=$3) ORDER BY created_at DESC,id`,
   artworks: `SELECT a.id,a.title,u.name,a.price_cents,a.held,a.stock,a.is_print,a.image_url FROM artworks a JOIN users u ON a.artist=u.id WHERE a.removed_at IS NULL AND strpos(lower(a.title||' '||u.name),lower($1))>0 ORDER BY a.created_at DESC,a.id`,
   audit: `SELECT a.id,u.email AS actor,a.action,a.target,a.previous,a.current_value,a.created_at FROM admin_audit a JOIN users u ON a.actor=u.id WHERE strpos(lower(u.email||' '||a.target::text),lower($1))>0 ORDER BY a.created_at DESC,a.id`,
-  transactions: `SELECT t.payment_id AS id,t.purchase,r.status AS refund,t.created_at,t.amount,u.name,CASE WHEN t.purchase IS NULL THEN 'subscription' ELSE 'artwork' END AS kind,h.label AS title
- FROM payment_transactions t JOIN users u ON u.id=t.buyer LEFT JOIN checkout_holds h ON h.id=t.purchase
+  transactions: `SELECT t.payment_id AS id,t.purchase,r.status AS refund,t.created_at,t.amount,u.name,CASE WHEN t.pack_order IS NOT NULL THEN 'pack' WHEN t.purchase IS NULL THEN 'subscription' ELSE 'artwork' END AS kind,h.label AS title
+ FROM payment_transactions t JOIN users u ON u.id=t.buyer LEFT JOIN checkout_holds h ON h.id=coalesce(t.purchase,t.pack_order)
  LEFT JOIN artwork_refunds r ON r.purchase=t.purchase
  WHERE strpos(lower(t.payment_id||' '||u.name||' '||coalesce(h.label,'')),lower($1))>0
  AND ($6::text IS NULL OR r.status=$6)
- AND ($3::text IS NULL OR (t.purchase IS NULL)=($3='subscription'))
+ AND ($3::text IS NULL OR $3=CASE WHEN t.pack_order IS NOT NULL THEN 'pack' WHEN t.purchase IS NULL THEN 'subscription' ELSE 'artwork' END)
  AND ($4::date IS NULL OR t.created_at>=($4::date::timestamp AT TIME ZONE 'UTC'))
  AND ($5::date IS NULL OR t.created_at<(($5::date+1)::timestamp AT TIME ZONE 'UTC'))
  ORDER BY t.created_at DESC,t.payment_id`,
@@ -96,6 +96,7 @@ export function adminRoutes(app: Router, query: Query, authorize: Authorize) {
  (SELECT count(*)::int FROM paid) AS sold,
  (SELECT coalesce(sum(t.amount),0)::float8 FROM payment_transactions t LEFT JOIN checkout_holds h ON h.id=t.purchase WHERE h.status IS DISTINCT FROM 'refunded') AS revenue,
  (SELECT coalesce(sum(amount),0)::float8 FROM paid) AS artwork,
+ (SELECT coalesce(sum(amount),0)::float8 FROM payment_transactions WHERE pack_order IS NOT NULL) AS packs,
  coalesce((SELECT json_agg(r ORDER BY label) FROM (SELECT month AS label,count(*) AS units,sum(amount) AS cents FROM paid GROUP BY month) r),'[]') AS months,
  coalesce((SELECT json_agg(r ORDER BY units DESC,label) FROM (SELECT category AS label,count(*) AS units,sum(amount) AS cents FROM paid GROUP BY category) r),'[]') AS categories`);
     res.set("Cache-Control", "private, no-store").json(rows[0]);
