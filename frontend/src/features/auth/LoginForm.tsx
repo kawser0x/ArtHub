@@ -41,11 +41,14 @@ export default function LoginForm({ errorCode }: { errorCode?: string }) {
 
   return (
     <>
+      <p className="eyebrow">Welcome back</p>
       <h1>Sign in to ArtHub</h1>
+      <p className="auth-lead">Continue to your collection or artist studio.</p>
       <form method="post" onSubmit={submit}>
         <FormField
           label="Email address"
           name="email"
+          placeholder="you@example.com"
           type="email"
           autoComplete="email"
           required
@@ -54,19 +57,25 @@ export default function LoginForm({ errorCode }: { errorCode?: string }) {
         <FormField
           label="Password"
           name="password"
+          placeholder="Enter your password"
           type={visible ? "text" : "password"}
           autoComplete="current-password"
           required
           readOnly={!!busy}
         />
-        <label className="show-password">
-          <input
-            type="checkbox"
-            checked={visible}
-            onChange={(event) => setVisible(event.target.checked)}
-          />
-          Show password
-        </label>
+        <div className="auth-options">
+          <label className="show-password">
+            <input
+              type="checkbox"
+              checked={visible}
+              onChange={(event) => setVisible(event.target.checked)}
+            />
+            Show password
+          </label>
+          <Link href="/forgot-password" className="auth-link">
+            Forgot password?
+          </Link>
+        </div>
         {error && (
           <p role="alert">
             {error}{" "}

@@ -46,7 +46,9 @@ export default function RegisterForm() {
 
   return (
     <>
+      <p className="eyebrow">Join ArtHub</p>
       <h1>Create your account</h1>
+      <p className="auth-lead">Choose how you’d like to use ArtHub.</p>
       <form
         method="post"
         noValidate
@@ -75,7 +77,12 @@ export default function RegisterForm() {
                     value={role}
                     defaultChecked={role === "buyer"}
                   />
-                  <span>{role === "buyer" ? "Buyer" : "Artist"}</span>
+                  <span>
+                    {role === "buyer" ? "Buyer" : "Artist"}
+                    <small>
+                      {role === "buyer" ? "Collect art" : "Publish art"}
+                    </small>
+                  </span>
                 </label>
               ))}
             </div>
@@ -84,6 +91,7 @@ export default function RegisterForm() {
           <FormField
             label="Full name"
             name="name"
+            placeholder="Your full name"
             autoComplete="name"
             required
             error={errors.name}
@@ -91,6 +99,7 @@ export default function RegisterForm() {
           <FormField
             label="Email address"
             name="email"
+            placeholder="you@example.com"
             type="email"
             autoComplete="email"
             required

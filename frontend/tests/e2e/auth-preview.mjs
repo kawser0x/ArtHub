@@ -1,7 +1,6 @@
 // Requires both builds and Chrome. This test starts its own Next.js preview.
 // Signup requests go only to the disposable test API. No SMTP or persistent data.
 
-import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import next from "next";
@@ -53,6 +52,7 @@ export async function authPreview(
     "postgresql://postgres@" + socket.getServerConn() + "/postgres",
   );
   const inbox = new Map();
+  const resetCodes = new Map();
   const identity = createIdentity(db.prisma, {
     baseURL: origin,
     google,
@@ -60,7 +60,9 @@ export async function authPreview(
     sendLink: async (email, url) => {
       inbox.set(email, url);
     },
-    sendReset: async () => assert.fail("Unexpected password reset"),
+    sendReset: async (email, token) => {
+      resetCodes.set(email, token);
+    },
   });
   const apiApp = createApp(
     (sql, args) => db.pool.query(sql, args),
@@ -103,5 +105,5 @@ export async function authPreview(
     channel: process.env.BROWSER_CHANNEL || "chrome",
   });
   t.after(() => browser.close());
-  return { browser, origin, db, inbox, api };
+  return { browser, origin, db, inbox, resetCodes, api };
 }
