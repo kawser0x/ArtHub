@@ -24,7 +24,7 @@ const sections = [
   [
     "support",
     "Contact messages",
-    "The contact form emails your name, email address, topic and message to the ArtHub team. We use these details to respond. The message may remain in the support inbox. Please leave out passwords, verification codes and card details.",
+    "The contact form emails your name, email address, topic and message to the ArtHub team. We send a confirmation with a reference number to the address you provide and use that address to reply. The message may remain in the support inbox. Please leave out passwords, verification codes and card details.",
   ],
   [
     "choices",

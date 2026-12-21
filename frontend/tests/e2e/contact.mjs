@@ -15,6 +15,8 @@ test("about, privacy and contact form delivery, retries and limits", async (t) =
         fail = false;
         throw Error("test mail outage");
       }
+      if (message.recipient === "user" && mail.length === 3)
+        throw Error("confirmation unavailable");
       mail.push(message);
     },
   );
@@ -56,12 +58,23 @@ test("about, privacy and contact form delivery, retries and limits", async (t) =
   assert.equal(await message.inputValue(), "Please help with my profile.");
   await submit();
   await p.getByText("Message sent", { exact: true }).waitFor();
-  assert.equal(mail.length, 1);
+  await p.getByText(/We sent a confirmation/).waitFor();
+  assert.equal(mail.length, 2);
   assert.equal(mail[0].replyTo, "demo@example.org");
   assert.match(mail[0].text, /Please help with my profile/);
+  assert.equal(mail[1].to, "demo@example.org");
+  assert.doesNotMatch(mail[1].text, /Please help with my profile/);
   await p.getByText("Send another message").click();
   assert.equal(await message.inputValue(), "");
-  for (let i = 0; i < 3; i++)
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await form.getByLabel("Your name").fill("Demo");
+  await form.getByLabel("Email address").fill("demo@example.org");
+  await form.getByLabel("Topic").selectOption("Orders");
+  await message.fill("Check my order");
+  await submit();
+  await p.getByText(/don’t need to submit again/).waitFor();
+  await p.getByText("Send another message").click();
+  for (let i = 0; i < 2; i++)
     assert.equal(
       (await p.request.post("/api/contact", { data: {} })).status(),
       400,
@@ -72,5 +85,5 @@ test("about, privacy and contact form delivery, retries and limits", async (t) =
   await message.fill("Second message");
   await submit();
   await form.getByText(/Too many attempts/).waitFor();
-  assert.equal(mail.length, 1);
+  assert.equal(mail.length, 3);
 });

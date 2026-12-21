@@ -45,7 +45,7 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 
 Better Auth routes handle their own request bodies and error responses. Legacy codes and one-hour JWTs are no longer accepted.
 
-Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external authentication and billing mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies to registration, verification resends, password recovery and billing notifications. Contact form messages still use the general SMTP settings. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
+Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies to registration, verification resends, password recovery, billing notifications and contact messages. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
 
 ## Google OAuth
 
@@ -92,7 +92,9 @@ Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` 
 
 ## Contact form
 
-Set `CONTACT_TO` to a monitored inbox alongside the existing SMTP settings and restart the backend. The public `POST /api/contact` endpoint uses `MAIL_FROM` as the sender and the visitor's email as Reply-To. It returns 204 after SMTP acceptance and 503 if the inbox is unset or delivery fails. Messages are not saved in the application database. Each client IP has five attempts per 15 minutes, independent of the authentication limit. When deploying behind a proxy, verify that Express can identify the actual client IP before relying on this limit.
+Set `CONTACT_TO` to a monitored admin inbox in the private backend environment and restart the API. Both messages use the configured Gmail sender, falling back to general SMTP with `MAIL_FROM` when Gmail is unset. The public `POST /api/contact` endpoint sends the full message to the admin first with the visitor's address as Reply-To. The visitor receives a separate confirmation containing the same reference number without the submitted text or name.
+
+The API returns 204 when SMTP accepts both messages. If only the confirmation fails, 200 with `{"confirmationSent":false}` tells the form to show a warning and avoid resubmission. An unset inbox or failed admin delivery returns 503 and skips the confirmation. Messages are not saved in the application database. Each client IP has five attempts per 15 minutes, independent of the authentication limit. When deploying behind a proxy, verify that Express can identify the actual client IP before relying on this limit.
 
 ## Stripe and billing
 

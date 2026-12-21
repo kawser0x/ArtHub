@@ -1,4 +1,5 @@
 import { gmailSender } from "./integrations/gmail.js";
+import { contactEnvelope } from "./modules/contact.js";
 import { mongo, cleanup, indexComments } from "./modules/comments.js";
 import { configured } from "./modules/payments/stripe.js";
 import { deliverBillingEmails } from "./modules/payments/email.js";
@@ -98,6 +99,7 @@ async function reconcile() {
 const timer = setInterval(reconcile, 60000);
 timer.unref();
 void reconcile();
+const contactInbox = env.CONTACT_TO;
 const server = createApp(
   (sql, args) => db.pool.query(sql, args),
   db.check,
@@ -106,9 +108,9 @@ const server = createApp(
   payments,
   comments,
   db.pool,
-  env.CONTACT_TO
+  contactInbox
     ? (message) =>
-        mail.sendMail({ from: env.MAIL_FROM, to: env.CONTACT_TO, ...message })
+        customerMail.sendMail(contactEnvelope(message, sender, contactInbox))
     : undefined,
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 

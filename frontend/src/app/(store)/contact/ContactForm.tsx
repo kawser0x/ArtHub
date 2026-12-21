@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 export default function ContactForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<"both" | "admin" | null>(null);
   const [length, setLength] = useState(0);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,8 +34,12 @@ export default function ContactForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (response.status === 204) {
-        setSent(true);
+      if (
+        response.status === 204 ||
+        (response.status === 200 &&
+          (await response.json()).confirmationSent === false)
+      ) {
+        setSent(response.status === 204 ? "both" : "admin");
         setLength(0);
       } else if (response.status === 429)
         setError(
@@ -61,10 +65,11 @@ export default function ContactForm() {
         <span aria-hidden="true">✓</span>
         <h2>Message sent</h2>
         <p>
-          Thanks for contacting ArtHub. We’ll use the email address you provided
-          to reply.
+          {sent === "both"
+            ? "We sent a confirmation to your email. Our team will reply there."
+            : "Our team received your message, but we couldn’t send the confirmation email. You don’t need to submit again."}
         </p>
-        <button className="ah-button" onClick={() => setSent(false)}>
+        <button className="ah-button" onClick={() => setSent(null)}>
           Send another message
         </button>
       </section>
