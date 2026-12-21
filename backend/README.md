@@ -106,13 +106,14 @@ Configure all four STRIPE_ settings from .env.example in backend/.env. Use Strip
 
 Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, refund.created, refund.updated and refund.failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions, refunds and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
 
-### Buyer billing notifications
+### Buyer and artist billing notifications
 
-Apply migration 0014 with `npm run db:migrate` before restarting the API. With Stripe configured, the worker checks the PostgreSQL queue every five seconds. Set both Gmail variables above for Gmail delivery or leave both blank to use the configured SMTP server.
+Apply migrations through 0015 with `npm run db:migrate` before restarting the API. With Stripe configured, the worker checks the PostgreSQL queue every five seconds. Set both Gmail variables above for Gmail delivery or leave both blank to use the configured SMTP server.
 
 - A failed renewal queues a payment alert. Payment on the same invoice queues a recovery message. Regular renewals do not trigger recovery messages.
 - A successful ArtHub artwork refund queues a receipt for the verified buyer with the USD amount, order reference and purchase history link. Pending and failed refunds do not send receipts. No historical refunds are backfilled.
-- The queue deduplicates Stripe events by invoice or refund ID and message type. It skips stale subscription alerts and retries delivery failures with increasing delays up to one hour. A worker crash after SMTP acceptance can still cause a duplicate. A sent timestamp records SMTP acceptance, not inbox placement.
+- A paid artwork checkout queues a receipt for the verified buyer and a separate sale notification for the verified artist. Each contains the checkout title, gross amount, order reference and a link to the recipient’s history. Refunds suppress outstanding sale and purchase messages. Publishing packs and past purchases do not trigger these emails.
+- The queue deduplicates Stripe events by invoice, payment intent or refund ID and message type. It skips stale subscription alerts and retries each delivery independently with increasing delays up to one hour. A worker crash after SMTP acceptance can still cause a duplicate. A sent timestamp records SMTP acceptance, not inbox placement.
 
 ### Artwork refunds
 

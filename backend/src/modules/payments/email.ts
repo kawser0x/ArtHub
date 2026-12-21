@@ -9,9 +9,27 @@ type Job = {
 } & (
   | { kind: "failed" | "recovered"; plan: Plan }
   | { kind: "refunded"; amount: number; purchase: string }
+  | { kind: "purchase"; amount: number; purchase: string; label: string }
+  | { kind: "sale"; amount: number; purchase: string; label: string }
 );
 
 function content(job: Job, base: string): Omit<Message, "to"> {
+  if (job.kind === "purchase" || job.kind === "sale") {
+    const sale = job.kind === "sale";
+    const title = job.label.replace(/\s+/g, " ").trim();
+    const amount = "$" + (job.amount / 100).toFixed(2) + " USD";
+    const history = new URL(
+      sale ? "/dashboard/artist#orders" : "/dashboard/user#orders",
+      base,
+    ).href;
+    const summary = sale
+      ? `Your artwork “${title}” sold for ${amount}. This is the gross sale amount before fees.`
+      : `Thank you for purchasing “${title}”. We received your payment of ${amount}.`;
+    return {
+      subject: sale ? "ArtHub artwork sold" : "ArtHub purchase confirmed",
+      text: `${summary}\n\nOrder: ${job.purchase}\n\nView your ${sale ? "sales" : "purchase"} history:\n${history}`,
+    };
+  }
   if (job.kind === "refunded") {
     const amount = "$" + (job.amount / 100).toFixed(2);
     const history = new URL("/dashboard/user#orders", base).href;
@@ -49,15 +67,21 @@ export async function deliverBillingEmails(
           ORDER BY next_attempt LIMIT 1 FOR UPDATE SKIP LOCKED
         ) RETURNING *
       )
-      SELECT c.*, s.plan, u.email, h.amount, h.id AS purchase FROM claimed c
+      SELECT c.*, s.plan, u.email, h.amount, h.id AS purchase, h.label FROM claimed c
       LEFT JOIN subscriptions s ON s.provider_id=c.provider_id
         AND s.period_start=c.period_start AND
         ((c.kind='failed' AND s.status IN ('past_due','unpaid')) OR
          (c.kind='recovered' AND s.status='active'))
       LEFT JOIN artwork_refunds r ON c.kind='refunded'
         AND r.stripe_id=c.invoice AND r.status='succeeded'
-      LEFT JOIN checkout_holds h ON h.id=r.purchase AND h.status='refunded'
-      LEFT JOIN users u ON u.id=COALESCE(s.buyer,h.buyer) AND u.email_verified`);
+      LEFT JOIN payment_transactions t ON c.kind IN ('purchase','sale')
+        AND t.payment_id=c.invoice
+      LEFT JOIN purchases p ON p.id=COALESCE(r.purchase,t.purchase)
+      LEFT JOIN checkout_holds h ON h.id=p.id AND
+        h.status=CASE WHEN c.kind='refunded' THEN 'refunded' ELSE 'paid' END
+      LEFT JOIN users u ON u.email_verified AND u.id=CASE
+        WHEN c.kind='sale' AND h.id IS NOT NULL THEN p.artist
+        ELSE COALESCE(s.buyer,h.buyer) END`);
     if (!job) return;
     const key = [job.invoice, job.kind, job.attempts];
     // Drop obsolete reminders if the customer already recovered or canceled.

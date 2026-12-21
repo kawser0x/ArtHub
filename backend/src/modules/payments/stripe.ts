@@ -246,6 +246,12 @@ export class Payments {
           "INSERT INTO payment_transactions(payment_id,buyer,purchase,amount,currency) VALUES($1,$2,$3,$4,'usd')",
           [s.payment_intent, h.buyer, h.id, h.amount],
         );
+        // Commit both deliveries with the purchase. Each recipient retries independently.
+        await db.query(
+          `INSERT INTO billing_emails(invoice,kind) VALUES ($1,'purchase'),($1,'sale')
+           ON CONFLICT DO NOTHING`,
+          [s.payment_intent],
+        );
       } else {
         if (typeof s.subscription !== "string")
           throw Error("Missing subscription");
