@@ -11,9 +11,18 @@ type Job = {
   | { kind: "refunded"; amount: number; purchase: string }
   | { kind: "purchase"; amount: number; purchase: string; label: string }
   | { kind: "sale"; amount: number; purchase: string; label: string }
+  | { kind: "pack"; amount: number; purchase: string; pack_size: number }
 );
 
 function content(job: Job, base: string): Omit<Message, "to"> {
+  if (job.kind === "pack") {
+    const amount = "$" + (job.amount / 100).toFixed(2) + " USD";
+    const studio = new URL("/dashboard/artist#publishing", base).href;
+    return {
+      subject: `ArtHub publishing pack confirmed: ${job.pack_size} artworks`,
+      text: `We received your one-time payment of ${amount}. You can now publish ${job.pack_size} additional artworks.\n\nOrder: ${job.purchase}\n\nCheck your publishing balance in the artist dashboard:\n${studio}`,
+    };
+  }
   if (job.kind === "purchase" || job.kind === "sale") {
     const sale = job.kind === "sale";
     const title = job.label.replace(/\s+/g, " ").trim();
@@ -67,17 +76,17 @@ export async function deliverBillingEmails(
           ORDER BY next_attempt LIMIT 1 FOR UPDATE SKIP LOCKED
         ) RETURNING *
       )
-      SELECT c.*, s.plan, u.email, h.amount, h.id AS purchase, h.label FROM claimed c
+      SELECT c.*, s.plan, u.email, h.amount, h.id AS purchase, h.label, h.pack_size FROM claimed c
       LEFT JOIN subscriptions s ON s.provider_id=c.provider_id
         AND s.period_start=c.period_start AND
         ((c.kind='failed' AND s.status IN ('past_due','unpaid')) OR
          (c.kind='recovered' AND s.status='active'))
       LEFT JOIN artwork_refunds r ON c.kind='refunded'
         AND r.stripe_id=c.invoice AND r.status='succeeded'
-      LEFT JOIN payment_transactions t ON c.kind IN ('purchase','sale')
+      LEFT JOIN payment_transactions t ON c.kind IN ('purchase','sale','pack')
         AND t.payment_id=c.invoice
       LEFT JOIN purchases p ON p.id=COALESCE(r.purchase,t.purchase)
-      LEFT JOIN checkout_holds h ON h.id=p.id AND
+      LEFT JOIN checkout_holds h ON h.id=CASE WHEN c.kind='pack' THEN t.pack_order ELSE p.id END AND
         h.status=CASE WHEN c.kind='refunded' THEN 'refunded' ELSE 'paid' END
       LEFT JOIN users u ON u.email_verified AND u.id=CASE
         WHEN c.kind='sale' AND h.id IS NOT NULL THEN p.artist

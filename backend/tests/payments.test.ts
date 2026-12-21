@@ -548,6 +548,11 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   const quota = async () =>
     (await get("me/artworks?include=allowance")).allowance;
   const initial = (await quota()).remaining;
+  const packReceipts: { to: string; subject: string; text: string }[] = [];
+  const deliverPacks = () =>
+    deliverBillingEmails(pool, "https://example.org", async (message) => {
+      packReceipts.push(message);
+    });
   let credits = 0;
   for (const [size, amount] of [
     [10, 5000],
@@ -584,11 +589,33 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
       200,
     );
     assert.equal((await quota()).remaining, initial + credits);
+    const before = packReceipts.length;
+    await deliverPacks();
+    assert.equal(packReceipts.length, before);
     assert.equal(await send(paid, "paid" + size), 200);
     assert.equal(await send(paid, "paid" + size), 200);
     assert.equal(await send(paid, "again" + size), 200);
     credits += size;
     assert.equal((await quota()).remaining, initial + credits);
+    if (size === 10) {
+      await deliverBillingEmails(pool, "https://example.org", async () => {
+        throw Error("SMTP unavailable");
+      });
+      await deliverPacks();
+      assert.equal(packReceipts.length, before);
+      assert.equal((await quota()).remaining, initial + credits);
+      await pool.query("UPDATE billing_emails SET next_attempt=now() WHERE kind='pack' AND attempts=1");
+    }
+    await Promise.all([deliverPacks(), deliverPacks()]);
+    await deliverPacks();
+    assert.equal(packReceipts.length, before + 1);
+    const receipt = packReceipts[before];
+    assert.equal(receipt.to, "c@test.org");
+    assert.equal(receipt.subject, `ArtHub publishing pack confirmed: ${size} artworks`);
+    assert.ok(receipt.text.includes(`$${(amount / 100).toFixed(2)} USD`));
+    assert.ok(receipt.text.includes(`${size} additional artworks`));
+    assert.ok(receipt.text.includes(order.id));
+    assert.ok(receipt.text.includes("https://example.org/dashboard/artist#publishing"));
   }
   viewer = admin.id;
   assert.equal((await get("admin/analytics")).packs, 23000);

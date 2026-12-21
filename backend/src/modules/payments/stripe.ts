@@ -231,6 +231,10 @@ export class Payments {
           "INSERT INTO payment_transactions(payment_id,buyer,pack_order,amount,currency) VALUES($1,$2,$3,$4,'usd')",
           [s.payment_intent, h.buyer, h.id, h.amount],
         );
+        await db.query(
+          "INSERT INTO billing_emails(invoice,kind) VALUES($1,'pack') ON CONFLICT DO NOTHING",
+          [s.payment_intent],
+        );
       } else if (h.artwork) {
         if (typeof s.payment_intent !== "string")
           throw Error("Missing payment");
