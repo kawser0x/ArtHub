@@ -33,6 +33,7 @@ model User {
 }
 
 model PublicationEmail {
+  event       String    @default("published")
   artworkId   String    @map("artwork") @db.Uuid
   artwork     Artwork   @relation(fields: [artworkId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   recipient   String
@@ -40,7 +41,7 @@ model PublicationEmail {
   nextAttempt DateTime? @default(now()) @map("next_attempt") @db.Timestamptz(6)
   sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
 
-  @@id([artworkId, recipient])
+  @@id([artworkId, recipient, event])
   @@index([nextAttempt], map: "publication_emails_due")
   @@map("publication_emails")
 }

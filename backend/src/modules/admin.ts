@@ -107,7 +107,10 @@ export async function archive(query: Query, id: string, actor: string) {
     `WITH removed AS (
  UPDATE artworks SET removed_at=now(),updated_at=now() WHERE id=$1 AND held=0 AND removed_at IS NULL
  AND EXISTS(SELECT 1 FROM users WHERE id=$2 AND role='admin' AND email_verified FOR SHARE)
- RETURNING id,title)
+ RETURNING id,title), notified AS (
+ INSERT INTO publication_emails(artwork,recipient,event)
+ SELECT id,'artist','archived' FROM removed
+ )
  INSERT INTO admin_audit(actor,action,target,previous,current_value)
  SELECT $2,'archive',id,title,'Archived' FROM removed RETURNING target`,
     [id, actor],

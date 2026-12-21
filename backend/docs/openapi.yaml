@@ -79,7 +79,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
-        '204': {description: Archived with payments preserved}
+        '204': {description: Archived with payment history preserved and an email notification queued for the artist}
         '404': {description: Listing unavailable}
   /admin/purchases/{id}/refund:
     post:

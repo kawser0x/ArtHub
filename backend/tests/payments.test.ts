@@ -10,6 +10,7 @@ import { createApp } from "../src/app.js";
 import type { Identity } from "../src/auth/better-auth.js";
 import { Payments } from "../src/modules/payments/stripe.js";
 import { deliverBillingEmails } from "../src/modules/payments/email.js";
+import { deliverPublicationEmails } from "../src/modules/artworks/email.js";
 import { reserve, freeCycle } from "../src/modules/payments/ledger.js";
 
 test("free anniversaries clamp and recover the original date", () => {
@@ -464,10 +465,50 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
       .status,
     400,
   );
+  // A pending publication notice must not be sent after moderation.
+  await pool.query(
+    "INSERT INTO publication_emails(artwork,recipient) VALUES ($1,'artist'),($1,'admin')",
+    [original.id],
+  );
+  const remove = async (path: string) =>
+    (await fetch(base + path + original.id, { method: "DELETE" })).status;
+  const removals = await Promise.all([
+    remove("/admin/artworks/"),
+    remove("/artworks/"),
+  ]);
+  assert.deepEqual(removals.sort(), [204, 404]);
+  const archiveMessages: string[] = [];
+  let offline = true;
+  const notify = () =>
+    deliverPublicationEmails(
+      pool,
+      "https://example.org",
+      "admin@test.org",
+      async (mail) => {
+        if (offline) throw Error("SMTP unavailable");
+        archiveMessages.push(mail.to + " " + mail.subject);
+      },
+    );
+  await notify();
+  offline = false;
+  await notify();
+  assert.equal(archiveMessages.length, 0);
+  const retry = await pool.query(
+    "UPDATE publication_emails SET next_attempt=now() WHERE event='archived' AND attempts=1 AND next_attempt>now()",
+  );
+  assert.equal(retry.rowCount, 1);
+  await Promise.all([notify(), notify()]);
+  await notify();
+  assert.deepEqual(archiveMessages, [
+    "c@test.org ArtHub archived your artwork",
+  ]);
   assert.equal(
-    (await fetch(base + "/admin/artworks/" + original.id, { method: "DELETE" }))
-      .status,
-    204,
+    (
+      await pool.query(
+        "SELECT 1 FROM publication_emails WHERE sent_at IS NOT NULL",
+      )
+    ).rowCount,
+    1,
   );
   assert.equal((await get("admin/audit")).items[0].action, "archive");
   assert.deepEqual(await get("admin/analytics"), totals);

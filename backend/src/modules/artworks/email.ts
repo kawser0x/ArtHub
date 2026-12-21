@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 
 type Publication = {
+  event: "published" | "archived";
   artwork: string;
   recipient: "admin" | "artist";
   attempts: number;
@@ -18,6 +19,21 @@ type Message = { to: string; subject: string; text: string };
 function notice(job: Publication, to: string, base: string): Message {
   const admin = job.recipient === "admin";
   const line = (value: string) => value.replace(/\s+/g, " ").trim();
+  if (job.event === "archived") {
+    return {
+      to,
+      subject: "ArtHub archived your artwork",
+      text: [
+        `An ArtHub administrator archived “${line(job.title)}”. It is no longer visible in the public gallery or available for purchase.`,
+        "",
+        `Category: ${line(job.category)}`,
+        `Artwork reference: ${job.artwork}`,
+        "",
+        "If you have questions, contact the ArtHub team and include the artwork reference.",
+        new URL("/contact", base).href,
+      ].join("\n"),
+    };
+  }
   const artwork = new URL("/artworks/" + job.artwork, base).href;
   return {
     to,
@@ -53,8 +69,8 @@ export async function deliverPublicationEmails(
     } = await pool.query<Publication>(
       `WITH claimed AS (
         UPDATE publication_emails SET attempts=attempts+1, next_attempt=now()+interval '10 minutes'
-        WHERE (artwork,recipient) IN (
-          SELECT artwork,recipient FROM publication_emails
+        WHERE (artwork,recipient,event) IN (
+          SELECT artwork,recipient,event FROM publication_emails
           WHERE next_attempt<=now() AND (recipient='artist' OR $1::boolean)
           ORDER BY next_attempt LIMIT 1 FOR UPDATE SKIP LOCKED
         ) RETURNING *
@@ -65,8 +81,9 @@ export async function deliverPublicationEmails(
       [!!admin],
     );
     if (!job) return;
-    const key = [job.artwork, job.recipient, job.attempts];
-    const to = job.removed_at
+    const key = [job.artwork, job.recipient, job.event, job.attempts];
+    const obsolete = (job.event === "archived") !== !!job.removed_at;
+    const to = obsolete
       ? null
       : job.recipient === "admin"
         ? admin
@@ -77,16 +94,16 @@ export async function deliverPublicationEmails(
       } catch {
         console.warn("Publication email delivery deferred");
         await pool.query(
-          `UPDATE publication_emails SET next_attempt=now()+$4*interval '1 minute'
-           WHERE artwork=$1 AND recipient=$2 AND attempts=$3`,
+          `UPDATE publication_emails SET next_attempt=now()+$5*interval '1 minute'
+           WHERE artwork=$1 AND recipient=$2 AND event=$3 AND attempts=$4`,
           [...key, Math.min(60, 2 ** (job.attempts - 1))],
         );
         continue;
       }
     }
     await pool.query(
-      `UPDATE publication_emails SET next_attempt=NULL, sent_at=CASE WHEN $4 THEN now() END
-       WHERE artwork=$1 AND recipient=$2 AND attempts=$3`,
+      `UPDATE publication_emails SET next_attempt=NULL, sent_at=CASE WHEN $5 THEN now() END
+       WHERE artwork=$1 AND recipient=$2 AND event=$3 AND attempts=$4`,
       [...key, !!to],
     );
   }

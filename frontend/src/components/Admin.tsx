@@ -330,7 +330,7 @@ function Table({
                         message={
                           "“" +
                           row.title +
-                          "” will be hidden. Payment history will remain."
+                          "” will be hidden. The artist will be notified by email. Payment history will remain."
                         }
                         action="Remove listing"
                         onConfirm={() => save(row.id)}

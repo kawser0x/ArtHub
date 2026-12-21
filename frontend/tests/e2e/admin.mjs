@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { authPreview } from "./auth-preview.mjs";
 import { Payments } from "../../../backend/dist/src/modules/payments/stripe.js";
+import { deliverPublicationEmails } from "../../../backend/dist/src/modules/artworks/email.js";
 
 test("admin filters, moderation safeguards, refunds and revenue", async (t) => {
   let refunds = 0;
@@ -134,6 +135,54 @@ test("admin filters, moderation safeguards, refunds and revenue", async (t) => {
   await click("Remove");
   await click("Cancel");
   await table.getByRole("link", { name: /Shoreline/ }).waitFor();
+  assert.equal(await db.prisma.publicationEmail.count(), 0);
+  await click("Remove");
+  await page.getByText(/artist will be notified by email/).waitFor();
+  const archived = page.waitForResponse(
+    (r) =>
+      r.request().method() === "DELETE" &&
+      r.url().endsWith("/admin/artworks/" + art.id),
+  );
+  await click("Remove listing");
+  assert.equal((await archived).status(), 204);
+  await table
+    .getByRole("link", { name: /Shoreline/ })
+    .waitFor({ state: "hidden" });
+  assert.equal(
+    (await ctx.request.get("/api/artworks/" + art.id)).status(),
+    404,
+  );
+  assert.equal(
+    (
+      await ctx.request.delete("/api/admin/artworks/" + art.id, {
+        headers: { origin },
+      })
+    ).status(),
+    404,
+  );
+  const notices = [];
+  const deliver = () =>
+    deliverPublicationEmails(db.pool, origin, email, async (mail) => {
+      notices.push(mail);
+    });
+  await deliver();
+  await deliver();
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].to, "artist@example.org");
+  assert.match(notices[0].subject, /archived/);
+  assert.ok(notices[0].text.includes("Shoreline"));
+  assert.ok(notices[0].text.includes(art.id));
+  assert.ok(notices[0].text.includes(origin + "/contact"));
+  assert.equal((await ctx.request.get("/contact")).status(), 200);
+  assert.equal(
+    (
+      await sql(
+        "SELECT count(*)::int AS n FROM admin_audit WHERE action='archive' AND target=$1 AND actor=$2",
+        [art.id, op.id],
+      )
+    ).n,
+    1,
+  );
   await click("Transactions");
   await see("pi_admin");
   await page.locator("[name=kind]").selectOption("subscription");

@@ -90,11 +90,13 @@ Set `IMGBB_API_KEY` in backend/.env and restart the persistent API. Keep this ke
 
 Send one multipart POST to `/api/uploads` with a binary `image` and a `purpose` of `avatar` or `artwork`. Only verified artists can upload artwork. All verified roles can upload an avatar. Each user can make 15 requests per minute. Static JPEG, PNG and WebP files are limited to 5 MiB before and after re-encoding and 24 megapixels. The server removes metadata and returns `{uploadId, purpose, url}`. Keep the ID for retries. Artwork writes require an owned artwork upload ID in place of the old imageUrl field.
 
-## Artwork publication notifications
+## Artwork publication and archive notifications
 
-Apply migration 0018 with `npm run db:migrate` before starting the updated backend. Publishing an artwork queues separate messages for the verified artist and the admin inbox configured in `CONTACT_TO`. Both include the listing details and public artwork link. No emails are queued for previous listings, edits or rejected submissions.
+Apply migrations through 0019 with `npm run db:migrate` before starting the updated backend. Publishing an artwork queues separate messages for the verified artist and the admin inbox configured in `CONTACT_TO`. Both include the listing details and public artwork link. No emails are queued for previous listings, edits or rejected submissions.
 
-The worker runs every five seconds independently of Stripe. If the admin inbox is unset, admin messages wait until it is configured. Archived listings are skipped. SMTP failures retry per recipient with increasing delays up to one hour. The primary key prevents duplicate queue entries. SMTP acceptance and the database update are separate, so a crash between them can cause a repeat delivery.
+An admin archive records the audit entry and queues one notice for the verified artist in the same database operation. The notice includes the title, category, artwork reference and a link to the contact form. Artist removals and rejected archive requests do not trigger it. Pending publication notices are skipped once the listing is archived.
+
+The worker runs every five seconds independently of Stripe. If the admin inbox is unset, admin messages wait until it is configured. SMTP failures retry per recipient with increasing delays up to one hour. The primary key prevents duplicate queue entries. SMTP acceptance and the database update are separate, so a crash between them can cause a repeat delivery.
 
 ## Contact form
 
