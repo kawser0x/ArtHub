@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { randomUUID } from "node:crypto";
 import { syncRefund } from "./refunds.js";
 import type { Pool, PoolClient } from "pg";
 import { atomic, prices, type Plan, type Hold } from "./ledger.js";
@@ -128,6 +129,15 @@ export class Payments {
     if (initial && sub.status === "active" && !paid)
       throw Error("Invoice not settled");
     const status = sub.status === "active" && !paid ? "past_due" : sub.status;
+    const scheduled =
+      !["canceled", "incomplete_expired"].includes(status) &&
+      (sub.cancel_at_period_end || !!sub.cancel_at);
+    const {
+      rows: [previous],
+    } = await db.query(
+      "SELECT status,cancel_pending,last_paid_plan FROM subscriptions WHERE provider_id=$1 FOR UPDATE",
+      [id],
+    );
     const result = await db.query(
       `INSERT INTO subscriptions(buyer,customer,provider_id,plan,status,period_start,period_end,cancel_pending)
  VALUES ($1,$2,$3,$4,$5,to_timestamp($6),to_timestamp($7),$8)
@@ -141,44 +151,84 @@ export class Payments {
         status,
         item.current_period_start,
         item.current_period_end,
-        !["canceled", "incomplete_expired"].includes(status) &&
-          (sub.cancel_at_period_end || !!sub.cancel_at),
+        scheduled,
         !!initial,
       ],
     );
-    if (paid && result.rowCount)
+    if (!result.rowCount) return;
+    const notify = async (
+      key: string,
+      kind: "upgraded" | "renewed" | "cancel_scheduled" | "canceled",
+      effective: number,
+    ) => {
       await db.query(
+        `INSERT INTO billing_emails(invoice,kind,provider_id,period_start,plan_name,effective_at)
+         VALUES ($1,$2,$3,to_timestamp($4),$5,to_timestamp($6)) ON CONFLICT DO NOTHING`,
+        [key, kind, id, item.current_period_start, plan, effective],
+      );
+    };
+    // The locked state transition deduplicates retries, including an undo and
+    // a fresh cancellation within the same billing period.
+    if (previous?.cancel_pending && !scheduled) {
+      await db.query(
+        "UPDATE billing_emails SET next_attempt=NULL WHERE provider_id=$1 AND kind='cancel_scheduled' AND next_attempt IS NOT NULL",
+        [id],
+      );
+    }
+    if (scheduled && !previous?.cancel_pending) {
+      await notify(
+        id + ":" + randomUUID(),
+        "cancel_scheduled",
+        sub.cancel_at ?? item.current_period_end,
+      );
+    }
+    if (status === "canceled" && previous && previous.status !== "canceled") {
+      await notify(
+        id,
+        "canceled",
+        sub.ended_at ?? sub.canceled_at ?? item.current_period_end,
+      );
+    }
+    if (paid) {
+      const payment = await db.query(
         "INSERT INTO payment_transactions(payment_id,buyer,amount,currency) VALUES($1,$2,$3,'usd') ON CONFLICT(payment_id) DO NOTHING",
         [invoice.id, buyer, invoice.amount_paid],
       );
-    if (
-      !result.rowCount ||
-      !invoice ||
-      typeof invoice === "string" ||
-      invoice.billing_reason !== "subscription_cycle"
-    )
+      if (status !== "active" || !payment.rowCount) return;
+      // A pending plan switch can change the Stripe item before the invoice is paid.
+      await db.query(
+        "UPDATE subscriptions SET last_paid_plan=$2 WHERE provider_id=$1",
+        [id, plan],
+      );
+      const recovery = await db.query(
+        `INSERT INTO billing_emails(invoice,kind,provider_id,period_start)
+         SELECT invoice,'recovered',provider_id,to_timestamp($3) FROM billing_emails
+         WHERE invoice=$1 AND kind='failed' AND provider_id=$2 ON CONFLICT DO NOTHING`,
+        [invoice.id, id, item.current_period_start],
+      );
+      if (recovery.rowCount) return;
+      if (
+        !previous?.last_paid_plan ||
+        (previous.last_paid_plan === "pro" && plan === "premium")
+      )
+        await notify(invoice.id, "upgraded", item.current_period_end);
+      else if (invoice.billing_reason === "subscription_cycle")
+        await notify(invoice.id, "renewed", item.current_period_end);
       return;
-
+    }
     // An open invoice before Stripe's first charge is not a failed payment.
-    const failed =
+    if (
+      invoice &&
+      typeof invoice !== "string" &&
+      invoice.billing_reason === "subscription_cycle" &&
       ["past_due", "unpaid"].includes(sub.status) &&
       invoice.status === "open" &&
-      invoice.attempt_count > 0;
-    if (failed || (paid && status === "active")) {
-      // Record notifications in the same transaction as the subscription.
-      // A normal renewal has no matching failure and needs no recovery mail.
+      invoice.attempt_count > 0
+    ) {
       await db.query(
         `INSERT INTO billing_emails(invoice,kind,provider_id,period_start)
-         SELECT $1,$2,$3,to_timestamp($4)
-         WHERE $2::text='failed' OR EXISTS (
-           SELECT 1 FROM billing_emails WHERE invoice=$1 AND kind='failed' AND provider_id=$3
-         ) ON CONFLICT DO NOTHING`,
-        [
-          invoice.id,
-          failed ? "failed" : "recovered",
-          id,
-          item.current_period_start,
-        ],
+         VALUES ($1,'failed',$2,to_timestamp($3)) ON CONFLICT DO NOTHING`,
+        [invoice.id, id, item.current_period_start],
       );
     }
   }

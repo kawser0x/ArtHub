@@ -108,9 +108,10 @@ Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to chec
 
 ### Buyer and artist billing notifications
 
-Apply migrations through 0016 with `npm run db:migrate` before restarting the API. With Stripe configured, the worker checks the PostgreSQL queue every five seconds. Set both Gmail variables above for Gmail delivery or leave both blank to use the configured SMTP server.
+Apply migrations through 0017 with `npm run db:migrate` before restarting the API. With Stripe configured, the worker checks the PostgreSQL queue every five seconds. Set both Gmail variables above for Gmail delivery or leave both blank to use the configured SMTP server.
 
-- A failed renewal queues a payment alert. Payment on the same invoice queues a recovery message. Regular renewals do not trigger recovery messages.
+- The first paid Pro or Premium invoice and paid Pro-to-Premium upgrades trigger upgrade receipts. A paid monthly cycle triggers a renewal receipt. Payment after a failed renewal sends only the recovery message for that invoice.
+- Scheduling cancellation sends the end date. Reversing the cancellation suppresses pending reminders. A separate confirmation is sent when Stripe reports the subscription canceled and Free limits apply. Immediate cancellation sends only the final confirmation. Dates are shown in UTC.
 - A successful ArtHub artwork refund queues a receipt for the verified buyer with the USD amount, order reference and purchase history link. Pending and failed refunds do not send receipts. No historical refunds are backfilled.
 - A paid artwork checkout queues a receipt for the verified buyer and a separate sale notification for the verified artist. Each contains the checkout title, gross amount, order reference and a link to the recipient’s history. Refunds suppress outstanding sale and purchase messages. Publishing packs and past purchases do not trigger these emails.
 - A paid publishing pack queues a single receipt for the purchasing artist’s verified email. It includes the number of additional artworks, USD amount, order reference and a link to the publishing balance. Payment settlement grants the credits even if email delivery needs a retry. Past pack orders are not backfilled.

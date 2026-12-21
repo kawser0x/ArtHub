@@ -168,7 +168,10 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal((await pool.query("SELECT * FROM purchases")).rowCount, 0);
   assert.equal((await pool.query("SELECT * FROM billing_emails")).rowCount, 0);
   await pool.query("ALTER TABLE payment_transactions DROP CONSTRAINT crash");
-  assert.equal(await send({ ...session, payment_status: "unpaid" }, "evt_wait"), 200);
+  assert.equal(
+    await send({ ...session, payment_status: "unpaid" }, "evt_wait"),
+    200,
+  );
   assert.equal((await pool.query("SELECT * FROM billing_emails")).rowCount, 0);
   assert.equal(await send(session), 200);
   assert.equal(await send(session), 200);
@@ -182,7 +185,8 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   let deferArtist = true;
   const sendReceipts = () =>
     deliverBillingEmails(pool, "https://example.org", async (mail) => {
-      if (mail.to === "c@test.org" && deferArtist) throw Error("SMTP unavailable");
+      if (mail.to === "c@test.org" && deferArtist)
+        throw Error("SMTP unavailable");
       receipts.push(mail);
     });
   await Promise.all([sendReceipts(), sendReceipts()]);
@@ -191,7 +195,9 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal(receipts[0].subject, "ArtHub purchase confirmed");
   assert.match(receipts[0].text, /dashboard\/user#orders/);
   deferArtist = false;
-  await pool.query("UPDATE billing_emails SET next_attempt=now() WHERE kind='sale'");
+  await pool.query(
+    "UPDATE billing_emails SET next_attempt=now() WHERE kind='sale'",
+  );
   await Promise.all([sendReceipts(), sendReceipts()]);
   assert.equal(receipts.length, 2);
   assert.equal(receipts[1].to, "c@test.org");
@@ -296,11 +302,26 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     deliverBillingEmails(pool, "https://example.org", async (mail) => {
       assert.equal(mail.to, "a@test.org");
       assert.match(mail.text, /https:\/\/example.org\/dashboard\/subscription/);
-      assert.match(mail.text, /\$9\.99/);
+      assert.match(mail.text, /ArtHub (Pro|Premium)/);
+      if (!mail.subject.includes("cancel"))
+        assert.match(
+          mail.text,
+          mail.text.includes("Premium") ? /\$19\.99/ : /\$9\.99/,
+        );
+      if (
+        !["ArtHub payment failed", "ArtHub subscription restored"].includes(
+          mail.subject,
+        )
+      )
+        assert.match(mail.text, /GMT/);
       messages.push(mail.subject);
     });
   await deliver();
-  assert.equal(messages.length, 0);
+  assert.deepEqual(messages.sort(), [
+    "ArtHub subscription renewed",
+    "ArtHub subscription upgraded",
+  ]);
+  messages.length = 0;
   sub.latest_invoice.id = "in_retry";
   sub.latest_invoice.status = "open";
   sub.latest_invoice.amount_paid = 0;
@@ -328,17 +349,41 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     "ArtHub payment failed",
     "ArtHub subscription restored",
   ]);
+  messages.length = 0;
   sub.cancel_at_period_end = true;
   await svc.refresh("sub1", "scheduled");
   assert.equal((await summary()).cancelPending, true);
+  sub.cancel_at_period_end = false;
+  await svc.refresh("sub1", "undo");
+  await deliver();
+  assert.deepEqual(messages, []);
   sub.items.data[0].price.id = "price_premium";
   sub.items.data[0].price.unit_amount = 1999;
   sub.latest_invoice.id = "in3";
+  sub.latest_invoice.status = "open";
+  await svc.refresh("sub1", "upgrade_pending");
+  await deliver();
+  assert.deepEqual(messages, []);
+  sub.latest_invoice.status = "paid";
   sub.latest_invoice.amount_paid = 1999;
   await svc.refresh("sub1", "upgraded");
+  await svc.refresh("sub1", "upgraded_again");
+  await deliver();
+  assert.deepEqual(messages, ["ArtHub subscription upgraded"]);
   assert.equal((await summary()).remaining, null);
+  sub.cancel_at_period_end = true;
+  await svc.refresh("sub1", "scheduled_again");
+  await svc.refresh("sub1", "scheduled_duplicate");
+  await deliver();
   sub.status = "canceled";
   await svc.refresh("sub1", "cancel");
+  await svc.refresh("sub1", "cancel_duplicate");
+  await Promise.all([deliver(), deliver()]);
+  assert.deepEqual(messages, [
+    "ArtHub subscription upgraded",
+    "ArtHub cancellation scheduled",
+    "ArtHub subscription canceled",
+  ]);
   assert.equal((await summary()).plan, "free");
   assert.equal((await summary()).cancelPending, false);
   const canceled = await pool.query(
@@ -506,8 +551,12 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   await deliverRefund();
   assert.deepEqual(refundMessages, ["ArtHub refund confirmed"]);
   assert.equal(
-    (await pool.query("SELECT 1 FROM billing_emails WHERE sent_at IS NOT NULL AND next_attempt IS NULL")).rowCount,
-    5,
+    (
+      await pool.query(
+        "SELECT 1 FROM billing_emails WHERE sent_at IS NOT NULL AND next_attempt IS NULL",
+      )
+    ).rowCount,
+    10,
   );
   assert.equal(attempts, 2);
   assert.equal((await get("admin/analytics")).sold, 0);
@@ -604,24 +653,35 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
       await deliverPacks();
       assert.equal(packReceipts.length, before);
       assert.equal((await quota()).remaining, initial + credits);
-      await pool.query("UPDATE billing_emails SET next_attempt=now() WHERE kind='pack' AND attempts=1");
+      await pool.query(
+        "UPDATE billing_emails SET next_attempt=now() WHERE kind='pack' AND attempts=1",
+      );
     }
     await Promise.all([deliverPacks(), deliverPacks()]);
     await deliverPacks();
     assert.equal(packReceipts.length, before + 1);
     const receipt = packReceipts[before];
     assert.equal(receipt.to, "c@test.org");
-    assert.equal(receipt.subject, `ArtHub publishing pack confirmed: ${size} artworks`);
+    assert.equal(
+      receipt.subject,
+      `ArtHub publishing pack confirmed: ${size} artworks`,
+    );
     assert.ok(receipt.text.includes(`$${(amount / 100).toFixed(2)} USD`));
     assert.ok(receipt.text.includes(`${size} additional artworks`));
     assert.ok(receipt.text.includes(order.id));
-    assert.ok(receipt.text.includes("https://example.org/dashboard/artist#publishing"));
+    assert.ok(
+      receipt.text.includes("https://example.org/dashboard/artist#publishing"),
+    );
   }
   viewer = admin.id;
   assert.equal((await get("admin/analytics")).packs, 23000);
   assert.equal((await get("admin/transactions?kind=pack")).items.length, 3);
   assert.equal(
-    (await pool.query("SELECT 1 FROM billing_emails WHERE kind IN ('purchase','sale')")).rowCount,
+    (
+      await pool.query(
+        "SELECT 1 FROM billing_emails WHERE kind IN ('purchase','sale')",
+      )
+    ).rowCount,
     2,
   );
   // Simulate an undelivered pair becoming obsolete after a full refund.
@@ -631,7 +691,11 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   await sendReceipts();
   assert.equal(receipts.length, 2);
   assert.equal(
-    (await pool.query("SELECT 1 FROM billing_emails WHERE next_attempt IS NOT NULL")).rowCount,
+    (
+      await pool.query(
+        "SELECT 1 FROM billing_emails WHERE next_attempt IS NOT NULL",
+      )
+    ).rowCount,
     0,
   );
 });

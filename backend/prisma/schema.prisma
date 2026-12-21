@@ -198,6 +198,8 @@ model ArtworkRefund {
 }
 
 model BillingEmail {
+  planName    String?   @map("plan_name")
+  effectiveAt DateTime? @map("effective_at") @db.Timestamptz(6)
   invoice     String
   kind        String
   providerId  String?   @map("provider_id")
@@ -212,6 +214,7 @@ model BillingEmail {
 }
 
 model Subscription {
+ lastPaidPlan String? @map("last_paid_plan")
  buyer String @id @db.Uuid
  customer String @unique
  providerId String @unique @map("provider_id")
