@@ -45,7 +45,7 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 
 Better Auth routes handle their own request bodies and error responses. Legacy codes and one-hour JWTs are no longer accepted.
 
-Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external authentication mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies to registration, verification resends and password recovery. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
+Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external authentication and billing mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies to registration, verification resends, password recovery and billing notifications. Contact form messages still use the general SMTP settings. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
 
 ## Google OAuth
 
@@ -105,6 +105,14 @@ Apply migrations through 0009_admin with npm run db:migrate before starting the 
 Configure all four STRIPE_ settings from .env.example in backend/.env. Use Stripe test mode first. Use separate fixed USD monthly prices for Pro (999 cents) and Premium (1999 cents), quantity one. Enable card payments and configure Stripe Customer Portal for payment method changes, end-of-period cancellation and plan switches at renewal. Invoice checks assume full monthly prices without prorations, taxes, coupons or credits. Without keys billing endpoints return 503.
 
 Forward unmodified signed events to POST /api/webhooks/stripe. Subscribe to checkout.session.completed, checkout.session.expired, checkout.session.async_payment_succeeded, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, refund.created, refund.updated and refund.failed. Match the webhook version to the installed SDK. A one-minute worker checks pending sessions, refunds and overdue subscriptions. Investigate repeated reconciliation warnings before manually releasing inventory.
+
+### Buyer billing notifications
+
+Apply migration 0014 with `npm run db:migrate` before restarting the API. With Stripe configured, the worker checks the PostgreSQL queue every five seconds. Set both Gmail variables above for Gmail delivery or leave both blank to use the configured SMTP server.
+
+- A failed renewal queues a payment alert. Payment on the same invoice queues a recovery message. Regular renewals do not trigger recovery messages.
+- A successful ArtHub artwork refund queues a receipt for the verified buyer with the USD amount, order reference and purchase history link. Pending and failed refunds do not send receipts. No historical refunds are backfilled.
+- The queue deduplicates Stripe events by invoice or refund ID and message type. It skips stale subscription alerts and retries delivery failures with increasing delays up to one hour. A worker crash after SMTP acceptance can still cause a duplicate. A sent timestamp records SMTP acceptance, not inbox placement.
 
 ### Artwork refunds
 

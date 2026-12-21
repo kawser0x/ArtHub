@@ -436,6 +436,17 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   );
   t.mock.method(stripe.refunds, "retrieve", async () => result);
   const requests = await Promise.all([refund(), refund()]);
+  const refundMessages: string[] = [];
+  const deliverRefund = () =>
+    deliverBillingEmails(pool, "https://example.org", async (mail) => {
+      assert.equal(mail.to, "a@test.org");
+      assert.match(mail.text, /\$29\.01 USD/);
+      assert.ok(mail.text.includes(first.id));
+      assert.match(mail.text, /https:\/\/example.org\/dashboard\/user#orders/);
+      refundMessages.push(mail.subject);
+    });
+  await deliverRefund();
+  assert.equal(refundMessages.length, 0);
   assert.deepEqual(
     requests.map((r) => r.status),
     [202, 202],
@@ -444,6 +455,8 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
   assert.equal((await get("admin/analytics")).sold, 1);
   result.status = "failed";
   assert.equal(await send(result, "evt_failed", true, "refund.failed"), 200);
+  await deliverRefund();
+  assert.equal(refundMessages.length, 0);
   assert.equal((await get("admin/analytics")).sold, 1);
   result.status = "pending";
   assert.equal((await refund()).status, 202);
@@ -454,6 +467,20 @@ test("checkout races, signed webhook rollback, reconciliation and subscriptions"
     }),
   );
   assert.equal((await refund()).status, 200);
+  await deliverBillingEmails(pool, "https://example.org", async () => {
+    throw Error("SMTP unavailable");
+  });
+  const deferred = await pool.query(
+    "UPDATE billing_emails SET next_attempt=now() WHERE kind='refunded' AND attempts=1 AND sent_at IS NULL AND next_attempt>now()",
+  );
+  assert.equal(deferred.rowCount, 1);
+  await Promise.all([deliverRefund(), deliverRefund()]);
+  await deliverRefund();
+  assert.deepEqual(refundMessages, ["ArtHub refund confirmed"]);
+  assert.equal(
+    (await pool.query("SELECT 1 FROM billing_emails WHERE sent_at IS NOT NULL AND next_attempt IS NULL")).rowCount,
+    3,
+  );
   assert.equal(attempts, 2);
   assert.equal((await get("admin/analytics")).sold, 0);
   assert.equal((await get("admin/analytics")).revenue, 4996);

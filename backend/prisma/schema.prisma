@@ -200,8 +200,8 @@ model ArtworkRefund {
 model BillingEmail {
   invoice     String
   kind        String
-  providerId  String    @map("provider_id")
-  periodStart DateTime  @map("period_start") @db.Timestamptz(6)
+  providerId  String?   @map("provider_id")
+  periodStart DateTime? @map("period_start") @db.Timestamptz(6)
   attempts    Int       @default(0)
   nextAttempt DateTime? @default(now()) @map("next_attempt") @db.Timestamptz(6)
   sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)

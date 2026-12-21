@@ -1,3 +1,4 @@
+import { gmailSender } from "./integrations/gmail.js";
 import { mongo, cleanup, indexComments } from "./modules/comments.js";
 import { configured } from "./modules/payments/stripe.js";
 import { deliverBillingEmails } from "./modules/payments/email.js";
@@ -18,41 +19,28 @@ const mail = nodemailer.createTransport({
   requireTLS: true,
   auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
 });
-const address = process.env.ARTHUB_GMAIL_ADDRESS?.trim();
-const password = process.env.ARTHUB_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-if (!!address !== !!password)
-  throw Error("Set both ArtHub Gmail settings or leave both empty.");
-const authMail =
-  address && password
-    ? nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: 465,
-        secure: true,
-        auth: { user: address, pass: password },
-        connectionTimeout: 8000,
-        greetingTimeout: 8000,
-        socketTimeout: 12000,
-      })
-    : mail;
+const gmail = gmailSender(process.env);
+const customerMail = gmail?.transport ?? mail;
+const sender = gmail?.address ?? env.MAIL_FROM;
 const identity = createIdentity(db.prisma, {
   localInbox:
-    !address &&
+    !gmail &&
     ["localhost", "127.0.0.1"].includes(env.SMTP_HOST) &&
     env.SMTP_PORT === 1025,
   baseURL: env.BETTER_AUTH_URL,
   google: env.google,
   secret: env.BETTER_AUTH_SECRET,
   async sendReset(to, code) {
-    await authMail.sendMail({
-      from: address || env.MAIL_FROM,
+    await customerMail.sendMail({
+      from: sender,
       to,
       subject: "Reset your ArtHub password",
       text: `Your ArtHub password reset code is ${code}.\n\nUse it within 15 minutes. Only the latest code works. Never share this code. If you did not request a password reset, ignore this email.`,
     });
   },
   async sendLink(to, url, code) {
-    await authMail.sendMail(
-      verificationMessage(address || env.MAIL_FROM, to, url, code),
+    await customerMail.sendMail(
+      verificationMessage(sender, to, url, code),
     );
   },
 });
@@ -84,7 +72,7 @@ async function notifyBuyers() {
   delivering = true;
   try {
     await deliverBillingEmails(db.pool, env.BETTER_AUTH_URL, (message) =>
-      mail.sendMail({ from: env.MAIL_FROM, ...message }),
+      customerMail.sendMail({ from: sender, ...message }),
     );
   } catch {
     console.warn("Billing email queue unavailable");

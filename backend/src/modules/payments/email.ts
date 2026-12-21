@@ -4,11 +4,33 @@ import { prices, type Plan } from "./ledger.js";
 type Message = { to: string; subject: string; text: string };
 type Job = {
   invoice: string;
-  kind: "failed" | "recovered";
   attempts: number;
   email: string | null;
-  plan: Plan;
-};
+} & (
+  | { kind: "failed" | "recovered"; plan: Plan }
+  | { kind: "refunded"; amount: number; purchase: string }
+);
+
+function content(job: Job, base: string): Omit<Message, "to"> {
+  if (job.kind === "refunded") {
+    const amount = "$" + (job.amount / 100).toFixed(2);
+    const history = new URL("/dashboard/user#orders", base).href;
+    return {
+      subject: "ArtHub refund confirmed",
+      text: `We issued a full refund of ${amount} USD to your original payment method for artwork order ${job.purchase}. Your bank may take time to show the credit.\n\nView your purchase history:\n${history}`,
+    };
+  }
+  const plan = job.plan === "pro" ? "Pro" : "Premium";
+  const amount = "$" + (prices[job.plan] / 100).toFixed(2);
+  const failed = job.kind === "failed";
+  const text = failed
+    ? `We couldn't collect your ${amount} monthly payment for ArtHub ${plan}. Free purchase limits apply until payment succeeds.\n\nOpen your subscription dashboard and choose “Manage billing in Stripe” to update your payment method and pay the outstanding invoice.`
+    : `We received your ${amount} payment. Your ArtHub ${plan} subscription is active again and your plan benefits have been restored. No further action is needed.`;
+  return {
+    subject: failed ? "ArtHub payment failed" : "ArtHub subscription restored",
+    text: text + "\n\n" + new URL("/dashboard/subscription", base).href,
+  };
+}
 
 export async function deliverBillingEmails(
   pool: Pool,
@@ -27,30 +49,21 @@ export async function deliverBillingEmails(
           ORDER BY next_attempt LIMIT 1 FOR UPDATE SKIP LOCKED
         ) RETURNING *
       )
-      SELECT c.*, s.plan, u.email FROM claimed c
+      SELECT c.*, s.plan, u.email, h.amount, h.id AS purchase FROM claimed c
       LEFT JOIN subscriptions s ON s.provider_id=c.provider_id
         AND s.period_start=c.period_start AND
         ((c.kind='failed' AND s.status IN ('past_due','unpaid')) OR
          (c.kind='recovered' AND s.status='active'))
-      LEFT JOIN users u ON u.id=s.buyer AND u.email_verified`);
+      LEFT JOIN artwork_refunds r ON c.kind='refunded'
+        AND r.stripe_id=c.invoice AND r.status='succeeded'
+      LEFT JOIN checkout_holds h ON h.id=r.purchase AND h.status='refunded'
+      LEFT JOIN users u ON u.id=COALESCE(s.buyer,h.buyer) AND u.email_verified`);
     if (!job) return;
     const key = [job.invoice, job.kind, job.attempts];
     // Drop obsolete reminders if the customer already recovered or canceled.
     if (job.email) {
-      const plan = job.plan === "pro" ? "Pro" : "Premium";
-      const amount = "$" + (prices[job.plan] / 100).toFixed(2);
-      const failed = job.kind === "failed";
-      const text = failed
-        ? `We couldn't collect your ${amount} monthly payment for ArtHub ${plan}. Free purchase limits apply until payment succeeds.\n\nOpen your subscription dashboard and choose “Manage billing in Stripe” to update your payment method and pay the outstanding invoice.`
-        : `We received your ${amount} payment. Your ArtHub ${plan} subscription is active again and your plan benefits have been restored. No further action is needed.`;
       try {
-        await send({
-          to: job.email,
-          subject: failed
-            ? "ArtHub payment failed"
-            : "ArtHub subscription restored",
-          text: text + "\n\n" + new URL("/dashboard/subscription", base).href,
-        });
+        await send({ to: job.email, ...content(job, base) });
       } catch {
         console.warn("Billing email delivery deferred");
         await pool.query(

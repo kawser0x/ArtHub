@@ -132,6 +132,10 @@ export async function syncRefund(
         "UPDATE artworks SET stock=stock+1,sold_original=false,updated_at=now() WHERE id=$1",
         [hold.artwork],
       );
+      await db.query(
+        "INSERT INTO billing_emails(invoice,kind) VALUES($1,'refunded') ON CONFLICT DO NOTHING",
+        [refund.id],
+      );
     }
     return status;
   });
