@@ -12,6 +12,18 @@ try {
   const press = (key) => page.keyboard.press(key);
   const focused = async (selector) =>
     assert.equal(await page.locator(selector + ":focus").count(), 1, selector);
+  async function checkPage(selector) {
+    await page.locator(selector).first().waitFor();
+    assert.equal(
+      await page.locator('nav[aria-label*="breadcrumb" i]').count(),
+      0,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
   for (const width of [1280, 900, 899, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
@@ -50,6 +62,18 @@ try {
     await page.getByRole("searchbox").focus();
     await press("Tab");
     await focused('input[name="category"]');
+    await checkPage("main article");
+    await page.locator('main article a[href^="/artworks/"]').first().click();
+    await checkPage(".shop-detail h1");
+    await page.locator(".shop-artist-link").click();
+    await checkPage(".artist-hero h1");
+    await page.locator('main article a[href^="/artworks/"]').first().click();
+    await checkPage(".shop-detail h1");
+    if (width < 900) await page.locator(".mobile-nav button").click();
+    await page.locator('header nav a[href="/browse"]:visible').click();
+    await page.waitForURL("**/browse");
+    await checkPage(".shop-browse h1");
+    assert.equal(await page.locator("dialog[open]").count(), 0);
     console.log(width, "keyboard navigation passed");
   }
   const menu = page.getByRole("button", { name: "Menu", exact: true });

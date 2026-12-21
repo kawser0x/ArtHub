@@ -53,7 +53,6 @@
   min-height: 44px;
 }
 .shop-link:hover,
-.shop-path a:hover,
 .shop-artist-link:hover,
 .shop-grid h3:hover {
   text-decoration: underline;
@@ -104,7 +103,6 @@
 .shop-categories,
 .shop-heading,
 .shop-results,
-.shop-path,
 .shop-price,
 .shop-actions {
   display: flex;
@@ -255,19 +253,15 @@
   margin-left: auto;
 }
 .shop-artist small,
-.shop-path,
 .shop-results,
 .shop-copy dt,
 .shop-description p {
   color: var(--ah-muted);
 }
-.shop-path {
-  font-size: 14px;
-  padding: 26px 0;
-  overflow-wrap: anywhere;
-}
-.shop-path span {
-  color: var(--ah-ink);
+.shop-browse,
+.shop-detail,
+.artist-page {
+  padding-top: clamp(24px, 4vw, 48px);
 }
 .shop-browse {
   padding-bottom: 70px;
@@ -520,9 +514,6 @@
   }
   .shop-filters label {
     font-size: 13px;
-  }
-  .shop-path {
-    padding: 18px 0;
   }
   .shop-copy {
     padding: 0;

@@ -43,10 +43,6 @@ export default async function Artist({
   const pages = Math.ceil(data.total / data.pageSize);
   return (
     <div className="artist-page wrap">
-      <nav className="shop-path" aria-label="Breadcrumb">
-        <Link href="/">Home</Link> / <Link href="/browse">Browse artworks</Link>{" "}
-        / <span>Artist profile</span>
-      </nav>
       <header className="artist-hero">
         <ArtistAvatar
           key={artist.image}

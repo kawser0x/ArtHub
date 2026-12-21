@@ -21,10 +21,6 @@ export default async function Detail({
   const owner = profile?.role === "artist" && profile.id === item.artist;
   return (
     <>
-      <nav className="wrap shop-path" aria-label="Breadcrumb">
-        <Link href="/">Home</Link> / <Link href="/browse">Browse artworks</Link>{" "}
-        / <span>{item.title}</span>
-      </nav>
       <section className="wrap shop-detail">
         <ArtworkViewer item={item} />
         <div className="shop-copy">

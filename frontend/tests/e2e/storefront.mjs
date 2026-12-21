@@ -76,7 +76,12 @@ test("home search, browse filters, paging, artwork preview and guest actions", a
   await link("Bay 13").click();
   await see("Sold out");
   assert.equal(await link("Sign in to buy").count(), 0);
-  await page.locator(".shop-path").getByText("Browse artworks").click();
+  await button("Menu").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: "Browse artworks" })
+    .click();
+  await page.waitForURL(origin + "/browse");
   await page.getByLabel("Minimum USD").fill("7");
   await page.getByLabel("Maximum USD").fill("5");
   await apply();

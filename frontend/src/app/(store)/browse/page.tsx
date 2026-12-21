@@ -35,9 +35,6 @@ export default async function Browse({
   }
   return (
     <section className="wrap shop-browse">
-      <nav aria-label="Breadcrumb" className="shop-path">
-        <Link href="/">Home</Link> / <span>Collection</span>
-      </nav>
       <h1>Browse artworks</h1>
       <form
         key={params.toString()}
