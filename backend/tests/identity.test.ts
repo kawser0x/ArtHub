@@ -111,6 +111,35 @@ async function setupIdentity(
     },
   };
 }
+test("reset codes are email-bound, rotate, lock after five misses and work once", async (t) => {
+  const { request, resets } = await setupIdentity(t);
+  const email = "reset@example.org";
+  await request("/auth/sign-up/email", {}, {
+    email, name: "Reset Buyer", password: "Original-123",
+  });
+  const issue = async () => {
+    assert.equal((await request("/auth/request-password-reset", {}, { email })).status, 200);
+    const code = resets.get(email);
+    assert(code);
+    return code;
+  };
+  const submit = (token: string, address = email) =>
+    request("/auth/reset-password", {}, {
+      email: address, token, newPassword: "Changed-123",
+    });
+  const first = await issue();
+  const second = await issue();
+  assert.equal((await submit(second, "other@example.org")).status, 400);
+  const wrong = second === "000000" ? "111111" : "000000";
+  assert.equal((await submit(first === second ? wrong : first)).status, 400);
+  for (let i = 0; i < 4; i++)
+    assert.equal((await submit(wrong)).status, 400);
+  assert.equal((await submit(second)).status, 400);
+  const latest = await issue();
+  const results = await Promise.all([submit(latest), submit(latest)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
+});
+
 test("Better Auth sessions and JWTs expire and are revoked together", async (t) => {
   const { db, request, base, origin, verificationLink } =
     await setupIdentity(t);
@@ -601,8 +630,9 @@ test("account cutover restores a snapshot and preserves login and marketplace ac
     );
     const token = resets.get(email);
     assert(token);
+    assert.match(token, /^\d{6}$/);
     const submit = () =>
-      request("/auth/reset-password", {}, { token, newPassword: fresh });
+      request("/auth/reset-password", {}, { email, token, newPassword: fresh });
     assert.equal((await submit()).status, 200);
     assert.equal((await submit()).status, 400);
   }

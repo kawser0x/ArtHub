@@ -22,7 +22,7 @@ const address = process.env.ARTHUB_GMAIL_ADDRESS?.trim();
 const password = process.env.ARTHUB_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
 if (!!address !== !!password)
   throw Error("Set both ArtHub Gmail settings or leave both empty.");
-const verificationMail =
+const authMail =
   address && password
     ? nodemailer.createTransport({
         host: "smtp.gmail.com",
@@ -42,18 +42,16 @@ const identity = createIdentity(db.prisma, {
   baseURL: env.BETTER_AUTH_URL,
   google: env.google,
   secret: env.BETTER_AUTH_SECRET,
-  async sendReset(to, token) {
-    await mail.sendMail({
-      from: env.MAIL_FROM,
+  async sendReset(to, code) {
+    await authMail.sendMail({
+      from: address || env.MAIL_FROM,
       to,
       subject: "Reset your ArtHub password",
-      text:
-        "Use this one-time password reset code within 15 minutes. If you did not request this, ignore this email.\n\n" +
-        token,
+      text: `Your ArtHub password reset code is ${code}.\n\nUse it within 15 minutes. Only the latest code works. Never share this code. If you did not request a password reset, ignore this email.`,
     });
   },
   async sendLink(to, url, code) {
-    await verificationMail.sendMail(
+    await authMail.sendMail(
       verificationMessage(address || env.MAIL_FROM, to, url, code),
     );
   },

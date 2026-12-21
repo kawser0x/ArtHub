@@ -4,6 +4,9 @@ import { authPreview } from "./auth-preview.mjs";
 
 test("email recovery rejects invalid, expired and reused codes and revokes sessions", async (t) => {
   const { browser, origin, inbox, resetCodes, db } = await authPreview(t);
+  // Match the local PostgreSQL timezone that caused freshly issued codes to fail.
+  await db.pool.query("SET TIME ZONE 'Asia/Dhaka'");
+  assert.equal((await db.pool.query("SHOW TIME ZONE")).rows[0].TimeZone, "Asia/Dhaka");
   const original = await browser.newContext({ baseURL: origin });
   const page = await browser.newPage({
     baseURL: origin,
@@ -42,6 +45,10 @@ test("email recovery rejects invalid, expired and reused codes and revokes sessi
     await button("Send reset code");
     await page.waitForURL(origin + "/reset-password");
     await field("Reset code").waitFor();
+    await page.waitForFunction(
+      (value) => document.querySelector('input[name="email"]')?.value === value,
+      address,
+    );
   };
   const reset = async (code, confirm = fresh) => {
     await field("Reset code").fill(code);
@@ -57,9 +64,10 @@ test("email recovery rejects invalid, expired and reused codes and revokes sessi
   assert.equal(resetCodes.size, 0);
   await link("Request a new code");
   await request(email);
-  await reset("invalid", "mismatch");
+  const wrong = resetCodes.get(email) === "123456" ? "654321" : "123456";
+  await reset(wrong, "mismatch");
   await page.getByText("The passwords don’t match.").waitFor();
-  await reset("invalid");
+  await reset(wrong);
   await rejected();
   await db.prisma.verification.updateMany({ data: { expiresAt: new Date(0) } });
   await reset(resetCodes.get(email));
@@ -68,11 +76,12 @@ test("email recovery rejects invalid, expired and reused codes and revokes sessi
   await request(email);
   const token = resetCodes.get(email);
   assert(token);
+  assert.match(token, /^\d{6}$/);
   await reset(token);
   await page.getByRole("heading", { name: "Password updated" }).waitFor();
   assert.equal((await original.request.get("/api/me")).status(), 401);
   assert.equal(
-    (await post("reset-password", { token, newPassword: password })).status(),
+    (await post("reset-password", { email, token, newPassword: password })).status(),
     400,
   );
   await link("Sign in");

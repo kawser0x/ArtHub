@@ -68,7 +68,16 @@ export function createApp(
       }),
       identity.handler,
     );
-    app.post("/api/auth/reset-password", identity.handler);
+    app.post(
+      "/api/auth/reset-password",
+      rateLimit({
+        windowMs: httpConfig.authWindowMs,
+        limit: 20,
+        handler: (_, res) => fail(res, "RATE_LIMITED"),
+      }),
+      express.json({ limit: "4kb" }),
+      (req, res, next) => identity.resetPassword(req, res, next),
+    );
     app.post(
       "/api/auth/change-password",
       rateLimit({

@@ -27,7 +27,7 @@ Follow the [account migration runbook](docs/account-migration.md) before upgradi
 
 ## Account recovery
 
-POST `/api/auth/request-password-reset` with `{"email":"artist@example.org"}`. Use the emailed one-time code within 15 minutes by posting `{"token":"<code>","newPassword":"<new password>"}` to `/api/auth/reset-password`. A successful reset revokes existing sessions. Sign in through Better Auth with the replacement password. Pending accounts must still verify their email. Existing Better Auth users keep their credentials. Google-only accounts continue using Google.
+POST `/api/auth/request-password-reset` with `{"email":"artist@example.org"}`. Use the emailed one-time code within 15 minutes by posting `{"email":"artist@example.org","token":"<six-digit code>","newPassword":"<new password>"}` to `/api/auth/reset-password`. Only the latest code works. Five wrong attempts invalidate it. A successful reset revokes existing sessions. Sign in through Better Auth with the replacement password. Pending accounts must still verify their email. Existing Better Auth users keep their credentials. Google-only accounts continue using Google.
 
 ## Development fixtures
 
@@ -45,7 +45,7 @@ Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through 
 
 Better Auth routes handle their own request bodies and error responses. Legacy codes and one-hour JWTs are no longer accepted.
 
-Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external registration mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies only to registration and verification resends. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
+Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external authentication mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies to registration, verification resends and password recovery. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
 
 ## Google OAuth
 

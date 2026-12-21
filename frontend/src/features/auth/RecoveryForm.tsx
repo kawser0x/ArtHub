@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import AppButton from "../../components/ui/AppButton";
 import FormField from "../../components/ui/FormField";
 
@@ -12,16 +12,28 @@ export default function RecoveryForm({ mode }: { mode: "request" | "reset" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const address = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (request || !address.current || address.current.value) return;
+    try {
+      address.current.value = sessionStorage.getItem("arthub.resetEmail") ?? "";
+      sessionStorage.removeItem("arthub.resetEmail");
+    } catch {
+      // Manual entry also works when storage is blocked.
+    }
+  }, [request]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const email = String(fields.get("email") ?? "").trim();
     const token = String(fields.get("token") ?? "").trim();
     const newPassword = String(fields.get("password") ?? "");
     if (!request) {
-      if (!token) return setError("Enter the code from your email.");
+      if (!/^\d{6}$/.test(token))
+        return setError("Enter the six-digit code from your email.");
       if (newPassword.length < 8 || newPassword.length > 128)
         return setError("Use 8 to 128 characters for your password.");
       if (fields.get("confirmation") !== newPassword)
@@ -38,9 +50,7 @@ export default function RecoveryForm({ mode }: { mode: "request" | "reset" }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
-            request
-              ? { email: String(fields.get("email")).trim() }
-              : { token, newPassword },
+            request ? { email } : { email, token, newPassword },
           ),
           signal: AbortSignal.timeout(20000),
         },
@@ -50,6 +60,11 @@ export default function RecoveryForm({ mode }: { mode: "request" | "reset" }) {
       else if (response.ok && (await response.json()).status === true) {
         form.reset();
         if (request) {
+          try {
+            sessionStorage.setItem("arthub.resetEmail", email);
+          } catch {
+            // The reset page accepts a manually entered email.
+          }
           router.replace("/reset-password");
           return;
         }
@@ -90,29 +105,31 @@ export default function RecoveryForm({ mode }: { mode: "request" | "reset" }) {
       <h1>{request ? "Forgot password?" : "Reset password"}</h1>
       <p className="auth-lead">
         {request
-          ? "Enter the email you use to sign in. We’ll send a one-time code if you have a password account."
-          : "Check your inbox and spam folder. If the address has a password account, the email contains a code valid for 15 minutes."}
+          ? "Enter your sign-in email. If you have a password account, we’ll send a six-digit reset code."
+          : "Check your inbox and spam folder. Use the latest six-digit reset code within 15 minutes."}
       </p>
       <form method="post" onSubmit={submit} onChange={() => setError("")}>
-        {request ? (
-          <FormField
-            label="Email address"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            readOnly={busy}
-            required
-          />
-        ) : (
+        <FormField
+          ref={address}
+          label="Email address"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          readOnly={busy}
+          required
+        />
+        {!request && (
           <>
             <FormField
               label="Reset code"
               name="token"
+              inputMode="numeric"
+              maxLength={6}
               autoComplete="one-time-code"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="Paste the code from your email"
+              placeholder="6-digit code"
               readOnly={busy}
               required
             />

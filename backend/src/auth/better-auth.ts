@@ -3,7 +3,9 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { jwt } from "better-auth/plugins";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import type { PrismaClient } from "../generated/prisma/client.js";
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
+import { recoveryCodes, recoveryInput } from "./recovery.js";
+import { fail } from "../middleware/errors.js";
 import { signupRole } from "./roles.js";
 import { linkLifetimeSeconds, verificationLinks } from "./verification.js";
 
@@ -19,6 +21,7 @@ export function createIdentity(
   },
 ) {
   const links = verificationLinks(prisma, config.sendLink, config.secret);
+  const recovery = recoveryCodes(prisma, config.secret);
   const origin = new URL(config.baseURL).origin;
   const auth = betterAuth({
     appName: "ArtHub",
@@ -58,7 +61,8 @@ export function createIdentity(
           where: { userId: user.id, providerId: "credential" },
           select: { id: true },
         });
-        if (credential) await config.sendReset(user.email, token);
+        if (credential)
+          await recovery.send(user.id, user.email, token, config.sendReset);
       },
     },
     emailVerification: {
@@ -82,6 +86,23 @@ export function createIdentity(
       }),
     ],
   });
+  const resetPassword: RequestHandler = async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (req.headers.origin && req.headers.origin !== origin)
+      return fail(res, "FORBIDDEN");
+    const input = recoveryInput.safeParse(req.body);
+    if (!input.success) return fail(res, "INVALID_INPUT");
+    const { email, token: code, newPassword } = input.data;
+    const token = await recovery.consume(email, code);
+    if (!token) return fail(res, "INVALID_CODE");
+    const result = await auth.api.resetPassword({
+      body: { token, newPassword },
+      asResponse: true,
+    });
+    if (!result.ok)
+      return fail(res, result.status >= 500 ? "INTERNAL_ERROR" : "INVALID_CODE");
+    res.json({ status: true });
+  };
   async function resolve(req: Request) {
     if (req.headers.authorization !== undefined) {
       const token = req.headers.authorization.match(/^Bearer (\S+)$/)?.[1];
@@ -113,6 +134,7 @@ export function createIdentity(
     return current?.user.id ?? null;
   }
   return {
+    resetPassword,
     handler: toNodeHandler(async (request: globalThis.Request) => {
       const response = await auth.handler(request);
       if (

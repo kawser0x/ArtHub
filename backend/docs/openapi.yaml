@@ -508,15 +508,18 @@ paths:
           application/json:
             schema:
               type: object
-              required: [token, newPassword]
+              required: [email, token, newPassword]
               properties:
-                token: {type: string}
+                email: {type: string, format: email}
+                token: {type: string, pattern: '^[0-9]{6}$', description: Latest reset code. Expires after 15 minutes or five wrong attempts.}
                 newPassword: {type: string, format: password, minLength: 8, maxLength: 128}
       responses:
         '200':
           description: Password changed. Email verification is still required.
         '400':
           description: Invalid, used or expired token or invalid password
+        '429':
+          $ref: '#/components/responses/Error429'
         default:
           description: Better Auth error
   /auth/change-password:
