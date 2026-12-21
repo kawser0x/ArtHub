@@ -13,11 +13,12 @@ export function createIdentity(
     baseURL: string;
     secret: string;
     google?: { clientId: string; clientSecret: string };
-    sendLink: (email: string, url: string) => Promise<void>;
+    sendLink: (email: string, url: string, code: string) => Promise<void>;
+    localInbox?: boolean;
     sendReset: (email: string, token: string) => Promise<void>;
   },
 ) {
-  const links = verificationLinks(prisma, config.sendLink);
+  const links = verificationLinks(prisma, config.sendLink, config.secret);
   const origin = new URL(config.baseURL).origin;
   const auth = betterAuth({
     appName: "ArtHub",
@@ -61,7 +62,7 @@ export function createIdentity(
       },
     },
     emailVerification: {
-      sendOnSignUp: true,
+      sendOnSignUp: false,
       expiresIn: linkLifetimeSeconds,
       sendVerificationEmail: ({ user, token, url }) =>
         links.deliver(user, token, url),
@@ -112,9 +113,35 @@ export function createIdentity(
     return current?.user.id ?? null;
   }
   return {
-    handler: toNodeHandler(auth),
+    handler: toNodeHandler(async (request: globalThis.Request) => {
+      const response = await auth.handler(request);
+      if (
+        request.method !== "POST" ||
+        !new URL(request.url).pathname.endsWith("/sign-up/email") ||
+        !response.ok
+      )
+        return response;
+      // Send after commit so delivery failures reach the registration form.
+      const { user } = await response.clone().json();
+      if (user?.email) {
+        try {
+          await auth.api.sendVerificationEmail({ body: { email: user.email } });
+        } catch {
+          return Response.json(
+            {
+              code: "MAIL_UNAVAILABLE",
+              message: "Verification mail unavailable. Please retry.",
+            },
+            { status: 503 },
+          );
+        }
+      }
+      return response;
+    }),
     resolve,
     consumeLink: links.consume,
+    consumeCode: links.consumeCode,
+    localInbox: !!config.localInbox,
     googleEnabled: !!config.google,
   };
 }

@@ -17,10 +17,58 @@ type State = "pending" | "expired" | "success" | "unavailable";
 export default function VerifyEmailPanel({ initial }: { initial: State }) {
   const [state, setState] = useState(initial);
   const [pending, setPending] = useState<Pending | null>();
+  const [manualEmail, setManualEmail] = useState("");
+  const email = pending?.email ?? manualEmail.trim();
   const [now, setNow] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [localInbox, setLocalInbox] = useState(false);
+  useEffect(() => {
+    if (initial === "success") return;
+    const controller = new AbortController();
+    fetch("/api/auth/verification-mode", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then((data) => setLocalInbox(data.localInbox === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [initial]);
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!email || checking || busy) return;
+    const code = String(
+      new FormData(event.currentTarget).get("code") ?? "",
+    ).trim();
+    setChecking(true);
+    setError("");
+    setSent(false);
+    try {
+      const response = await fetch("/api/auth/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.ok && (await response.json()).status === true) {
+        readVerification(true);
+        setState("success");
+      } else if (response.status === 429)
+        setError("Too many attempts. Please wait before trying again.");
+      else if (response.status === 400)
+        setError(
+          "Invalid or expired code. Use the newest email or request another.",
+        );
+      else setError("Verification is unavailable. Try again shortly.");
+    } catch {
+      setError("Couldn’t verify your code. Check your connection and retry.");
+    } finally {
+      setChecking(false);
+    }
+  }
   useEffect(() => {
     const timer = setTimeout(() => {
       setPending(readVerification(initial === "success"));
@@ -37,10 +85,7 @@ export default function VerifyEmailPanel({ initial }: { initial: State }) {
 
   async function resend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || remaining) return;
-    const email =
-      pending?.email ??
-      String(new FormData(event.currentTarget).get("email") ?? "").trim();
+    if (busy || checking || remaining) return;
     if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
       setError("Enter the email address you used to register.");
       return;
@@ -107,34 +152,74 @@ export default function VerifyEmailPanel({ initial }: { initial: State }) {
       )}
       {!warning && (
         <p>
-          Open the newest link within 15 minutes. If you don’t see the email,
-          check your spam folder.
+          Enter the six-digit code or open the link in the newest email within
+          15 minutes.
+          {!localInbox && " Check your spam folder if it hasn’t arrived."}
         </p>
       )}
-      {pending === undefined ? (
-        <p role="status">Loading…</p>
-      ) : (
-        <form method="post" noValidate onSubmit={resend}>
+      {localInbox && (
+        <p role="status">
+          Local testing only. Emails go to{" "}
+          <a
+            className="auth-link"
+            href="http://127.0.0.1:8025/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Mailpit
+          </a>{" "}
+          instead of your personal inbox.
+        </p>
+      )}
+      {pending !== undefined && (
+        <form onSubmit={verify} method="post">
           {!pending && (
             <FormField
               label="Registered email address"
               name="email"
               type="email"
               autoComplete="email"
+              value={manualEmail}
+              onChange={(event) => setManualEmail(event.target.value)}
               required
-              readOnly={busy}
+              readOnly={busy || checking}
             />
           )}
+          <FormField
+            label="Verification code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            placeholder="6-digit code"
+            readOnly={checking || busy}
+            required
+          />
+          <AppButton
+            type="submit"
+            isDisabled={busy}
+            busyLabel={checking ? "Verifying…" : undefined}
+          >
+            Verify email
+          </AppButton>
+        </form>
+      )}
+      {pending === undefined ? (
+        <p role="status">Loading…</p>
+      ) : (
+        <form method="post" noValidate onSubmit={resend}>
           {error && <p role="alert">{error}</p>}
           {sent && (
             <p role="status">
-              If this account needs verification, a new link will arrive
-              shortly.
+              If this account needs verification, a new code and link will
+              arrive shortly.
             </p>
           )}
           <AppButton
             type="submit"
-            isDisabled={remaining > 0}
+            variant="secondary"
+            isDisabled={checking || remaining > 0}
             busyLabel={busy ? "Sending…" : undefined}
           >
             {remaining
@@ -145,8 +230,10 @@ export default function VerifyEmailPanel({ initial }: { initial: State }) {
             <AppButton
               type="button"
               variant="quiet"
-              isDisabled={busy || remaining > 0}
+              isDisabled={busy || checking}
               onPress={() => {
+                readVerification(true);
+                setManualEmail("");
                 setPending(null);
                 setError("");
                 setSent(false);

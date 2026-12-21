@@ -37,13 +37,15 @@ After migrations, point DATABASE_URL at a development database and run `npm run 
 
 Set BETTER_AUTH_URL to the public origin, such as http://localhost:3000 through the Next.js proxy. Use the BETTER_AUTH_SECRET generated above. Keep it stable because it protects stored signing keys. Run `npm run db:migrate` before starting the server, including on existing Step 2 installations. Demo mode has no Better Auth or SMTP service.
 
-1. POST /api/auth/sign-up/email with name, email, password and an optional role of `buyer` (default) or `artist`. Public signup rejects `admin`. Follow the verification link sent to the registered address.
+1. POST /api/auth/sign-up/email with name, email, password and an optional role of `buyer` (default) or `artist`. Public signup rejects `admin`. Follow the verification link or submit the six-digit code with your email to POST /api/auth/verify-code. Both expire after 15 minutes and share one redemption. Five wrong attempts disable the code. Use the link or request another email.
 2. POST /api/auth/sign-in/email with email and password. Retain the HTTP-only session cookie. The default session lasts seven days without rolling refresh.
 3. GET /api/auth/get-session reads the session. GET /api/me accepts the cookie or a bearer JWT. Send the configured Origin for cookie-authenticated writes.
 4. GET /api/auth/token with the cookie returns a 15-minute JWT. GET /api/auth/jwks exposes the public keys. ArtHub checks the issuing session on each request.
 5. POST /api/auth/sign-out with the cookie and an empty JSON object. Both the cookie and JWT lose access immediately.
 
 Better Auth routes handle their own request bodies and error responses. Legacy codes and one-hour JWTs are no longer accepted.
+
+Apply migration 0013 before starting the API. With SMTP on localhost port 1025, check Mailpit at http://127.0.0.1:8025. It captures messages locally. For external registration mail, set a real SMTP sender or set both ARTHUB_GMAIL_ADDRESS and ARTHUB_GMAIL_APP_PASSWORD in the private backend/.env file and restart. The Gmail override applies only to registration and verification resends. A 503 during signup may leave an unverified account. Retry verification at /verify-email with the same address.
 
 ## Google OAuth
 

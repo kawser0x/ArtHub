@@ -44,6 +44,21 @@ export function createApp(
       app.get("/api/auth/callback/google", identity.handler);
     }
     app.get("/api/auth/verify-email", identity.consumeLink, identity.handler);
+    app.get("/api/auth/verification-mode", (_, res) => {
+      res
+        .set("Cache-Control", "no-store")
+        .json({ localInbox: identity.localInbox });
+    });
+    app.post(
+      "/api/auth/verify-code",
+      rateLimit({
+        windowMs: httpConfig.authWindowMs,
+        limit: 20,
+        handler: (_, res) => fail(res, "RATE_LIMITED"),
+      }),
+      express.json({ limit: "2kb" }),
+      (req, res, next) => identity.consumeCode(req, res, next),
+    );
     app.post(
       ["/api/auth/send-verification-email", "/api/auth/request-password-reset"],
       rateLimit({

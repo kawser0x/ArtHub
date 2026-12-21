@@ -52,13 +52,15 @@ export async function authPreview(
     "postgresql://postgres@" + socket.getServerConn() + "/postgres",
   );
   const inbox = new Map();
+  const verificationCodes = new Map();
   const resetCodes = new Map();
   const identity = createIdentity(db.prisma, {
     baseURL: origin,
     google,
     secret: randomBytes(32).toString("hex"),
-    sendLink: async (email, url) => {
+    sendLink: async (email, url, code) => {
       inbox.set(email, url);
+      verificationCodes.set(email, code);
     },
     sendReset: async (email, token) => {
       resetCodes.set(email, token);
@@ -105,5 +107,5 @@ export async function authPreview(
     channel: process.env.BROWSER_CHANNEL || "chrome",
   });
   t.after(() => browser.close());
-  return { browser, origin, db, inbox, resetCodes, api };
+  return { browser, origin, db, inbox, verificationCodes, resetCodes, api };
 }

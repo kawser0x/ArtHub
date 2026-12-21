@@ -18,7 +18,27 @@ const mail = nodemailer.createTransport({
   requireTLS: true,
   auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
 });
+const address = process.env.ARTHUB_GMAIL_ADDRESS?.trim();
+const password = process.env.ARTHUB_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+if (!!address !== !!password)
+  throw Error("Set both ArtHub Gmail settings or leave both empty.");
+const verificationMail =
+  address && password
+    ? nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: address, pass: password },
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 12000,
+      })
+    : mail;
 const identity = createIdentity(db.prisma, {
+  localInbox:
+    !address &&
+    ["localhost", "127.0.0.1"].includes(env.SMTP_HOST) &&
+    env.SMTP_PORT === 1025,
   baseURL: env.BETTER_AUTH_URL,
   google: env.google,
   secret: env.BETTER_AUTH_SECRET,
@@ -32,8 +52,10 @@ const identity = createIdentity(db.prisma, {
         token,
     });
   },
-  async sendLink(to, url) {
-    await mail.sendMail(verificationMessage(env.MAIL_FROM, to, url));
+  async sendLink(to, url, code) {
+    await verificationMail.sendMail(
+      verificationMessage(address || env.MAIL_FROM, to, url, code),
+    );
   },
 });
 const comments = mongo(db.pool, process.env);

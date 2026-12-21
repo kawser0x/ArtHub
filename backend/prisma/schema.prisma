@@ -17,6 +17,8 @@ model User {
   image                 String?
   emailVerified         Boolean    @default(false) @map("email_verified")
   verificationDigest    String?    @unique @map("verification_digest")
+  verificationCodeDigest String?   @map("verification_code_digest")
+  verificationAttempts  Int        @default(0) @map("verification_attempts")
   verificationExpiresAt DateTime?  @map("verification_expires_at") @db.Timestamptz(6)
   createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

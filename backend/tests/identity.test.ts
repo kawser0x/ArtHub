@@ -37,6 +37,7 @@ async function setupIdentity(
   let link = "";
   const mail = nodemailer.createTransport({ jsonTransport: true });
   const inbox: string[] = [];
+  const codes: string[] = [];
   const resets = new Map<string, string>();
   let rejectMail = false;
   const identity = createIdentity(db.prisma, {
@@ -46,14 +47,17 @@ async function setupIdentity(
     sendReset: async (email, token) => {
       resets.set(email, token);
     },
-    sendLink: async (email, url) => {
+    sendLink: async (email, url, code) => {
       if (rejectMail) throw new Error("private SMTP failure details");
       const result = await mail.sendMail(
-        verificationMessage("no-reply@example.org", email, url),
+        verificationMessage("no-reply@example.org", email, url, code),
       );
       const message = JSON.parse(result.message.toString());
       assert.equal(message.to[0].address, email);
       assert.match(message.text, /15 minutes/);
+      assert.match(code, /^\d{6}$/);
+      assert.ok(message.text.includes(code));
+      codes.push(code);
       link = message.text.trim().split("\n").at(-1);
       inbox.push(link);
     },
@@ -100,6 +104,7 @@ async function setupIdentity(
     origin,
     verificationLink: () => link,
     inbox,
+    codes,
     resets,
     rejectMail: (value: boolean) => {
       rejectMail = value;
@@ -311,6 +316,29 @@ test("verification links expire, rotate and admit one concurrent click", async (
   } finally {
     t.mock.timers.reset();
   }
+});
+
+test("registration surfaces mail failure and code verification consumes both methods", async (t) => {
+  const {db,request,base,inbox,codes,rejectMail}=await setupIdentity(t);
+  const email="otp@example.org";
+  const signup=()=>request("/auth/sign-up/email",{},{email,name:"OTP test",password:"Example123!"});
+  const verify=(code:string)=>request("/auth/verify-code",{},{email,code});
+  rejectMail(true);
+  const failed=await signup();
+  assert.equal(failed.status,503);
+  assert.equal((await failed.json()).code,"MAIL_UNAVAILABLE");
+  rejectMail(false);
+  assert.equal((await signup()).status,200);
+  assert.equal(inbox.length,1);
+  const wrong=codes[0]==="000000"?"111111":"000000";
+  for(let i=0;i<5;i++) assert.equal((await verify(wrong)).status,400);
+  assert.equal((await verify(codes[0])).status,400);
+  await db.prisma.user.update({where:{email},data:{verificationExpiresAt:new Date(0)}});
+  assert.equal((await request("/auth/send-verification-email",{},{email})).status,200);
+  const results=await Promise.all([verify(codes[1]),verify(codes[1])]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
+  assert.equal((await fetch(base+"/api/auth/verify-email"+new URL(inbox[1]).search)).status,400);
+  assert.equal((await db.prisma.user.findUniqueOrThrow({where:{email}})).emailVerified,true);
 });
 
 test("failed mail is retryable and resend requests are bounded", async (t) => {

@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler, Response } from "express";
 import { ZodError } from "zod";
 
 const failures = {
+  INVALID_CODE: [400, "Invalid or expired verification code. Use the newest email or request another."],
   PUBLICATION_LIMIT: [409, "No publications remaining. Choose a publishing pack in your studio."],
   CONTACT_UNAVAILABLE: [503, "Unable to send your message. Please try again later."],
   COMMENTS_UNAVAILABLE: [503, "Comments are temporarily unavailable."],

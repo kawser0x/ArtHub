@@ -308,12 +308,14 @@ paths:
           description: Better Auth error or disabled provider
   /auth/sign-up/email:
     post:
-      summary: Register a Better Auth account and send a verification link
+      summary: Register a Better Auth account and send a code and verification link
       tags:
         - Better Auth
       responses:
         '200':
-          description: Register a Better Auth account and send a verification link
+          description: Registration accepted. Verification mail may be suppressed during cooldown.
+        '503':
+          description: Mail delivery failed. Retry verification with the registered address.
         '400':
           description: Invalid registration fields or a role other than buyer or artist
         default:
@@ -324,6 +326,24 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Signup'
+  /auth/verify-code:
+    post:
+      summary: Verify an email by submitting its latest six-digit code
+      description: Valid for 15 minutes with five attempts. Successful verification also invalidates the link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: {type: string, format: email}
+                code: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200': {description: Email verified}
+        '400': {description: Invalid or expired code}
+        '429': {description: Too many attempts}
   /auth/send-verification-email:
     post:
       summary: Request a fresh Better Auth verification link

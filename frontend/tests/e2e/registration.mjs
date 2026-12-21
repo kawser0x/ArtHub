@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { authPreview } from "./auth-preview.mjs";
 test("buyer and artist signup, verification, reload and expired link recovery", async (t) => {
-  const { browser, origin, db, inbox, api } = await authPreview(t);
+  const { browser, origin, db, inbox, verificationCodes, api } =
+    await authPreview(t);
   const page = await browser.newPage({ baseURL: origin });
   page.setDefaultTimeout(7000);
   let requests = 0;
@@ -73,6 +74,30 @@ test("buyer and artist signup, verification, reload and expired link recovery", 
     await countdown.waitFor();
     assert.ok(await countdown.isDisabled());
     const link = inbox.get(email);
+    if (role === "buyer") {
+      const code = verificationCodes.get(email);
+      const input = page.getByLabel("Verification code");
+      const verify = page.getByRole("button", {
+        name: "Verify email",
+        exact: true,
+      });
+      await input.fill(code === "123456" ? "654321" : "123456");
+      await verify.click();
+      await page.getByText(/Invalid or expired code/).waitFor();
+        await page.getByRole("button", { name: "Use another email" }).click();
+        await page.getByLabel("Registered email address").fill(email);
+      await input.fill(code);
+      await verify.click();
+      await page.getByRole("heading", { name: "Email verified" }).waitFor();
+      assert.equal(
+        (await db.prisma.user.findUniqueOrThrow({ where: { email } }))
+          .emailVerified,
+        true,
+      );
+      await page.goto(link);
+      await page.getByRole("heading", { name: /Link expired/ }).waitFor();
+      continue;
+    }
     if (role === "artist") {
       await db.prisma.user.update({
         where: { email },
