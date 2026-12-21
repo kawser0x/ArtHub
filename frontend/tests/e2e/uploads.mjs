@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { authPreview } from "./auth-preview.mjs";
+import { deliverPublicationEmails } from "../../../backend/dist/src/modules/artworks/email.js";
 
 test("publish, edit, browse and archive artwork with an owned image", async (t) => {
   let calls = 0;
@@ -74,6 +75,7 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
     uploadId,
   };
   assert.equal((await post("artworks", listing)).status(), 400);
+  assert.equal(await db.prisma.publicationEmail.count(), 0);
   assert.equal(await readId(), uploadId);
   assert.equal(
     (
@@ -86,6 +88,19 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
     201,
   );
   assert.equal(calls, 2);
+  const notices = [];
+  const deliver = () =>
+    deliverPublicationEmails(
+      db.pool,
+      origin,
+      "admin@example.org",
+      async (mail) => {
+        notices.push(mail);
+      },
+    );
+  await deliver();
+  assert.equal(notices.length, 2);
+  notices.length = 0;
   await input.setInputFiles(image);
   await picker.getByRole("button", { name: "Keep previous image" }).click();
   assert.equal(await readId(), uploadId);
@@ -96,6 +111,20 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
   const row = page.getByRole("row").filter({ hasText: "Sea breeze" });
   await row.getByText("$29.01").waitFor();
   await page.getByText("3 of 5 left").waitFor();
+  await deliver();
+  await deliver();
+  assert.deepEqual(
+    notices.map((m) => m.to).sort(),
+    ["admin@example.org", account.email].sort(),
+  );
+  for (const mail of notices) {
+    assert.match(mail.text, /Sea breeze/);
+    assert.match(mail.text, /\$29\.01 USD/);
+    const link = new URL(mail.text.split("\n").at(-1));
+    assert.equal(link.origin, origin);
+    const details = await context.request.get("/api" + link.pathname);
+    assert.equal((await details.json()).title, "Sea breeze");
+  }
   await row.getByText("Edit").click();
   await page.getByRole("heading", { name: "Edit artwork" }).waitFor();
   assert.equal(
@@ -105,6 +134,9 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
   await page.getByLabel("Title", { exact: true }).fill("Morning breeze");
   await page.getByRole("button", { name: "Save changes" }).click();
   const edited = page.getByRole("row").filter({ hasText: "Morning breeze" });
+  await edited.waitFor();
+  await deliver();
+  assert.equal(notices.length, 2);
   await edited.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
   await edited.getByRole("link", { name: "Morning breeze" }).click();
@@ -114,7 +146,9 @@ test("publish, edit, browse and archive artwork with an owned image", async (t) 
   await guest.goto("/");
   await guest.getByText("Coast", { exact: true }).click();
   await guest.waitForURL("**/browse?category=Coast");
-  await guest.getByRole("link", { name: "Morning breeze", exact: true }).click();
+  await guest
+    .getByRole("link", { name: "Morning breeze", exact: true })
+    .click();
   await guest.locator("main a[href^='/artists/']").click();
   await guest.getByRole("heading", { name: "Artist", exact: true }).waitFor();
   const profile = guest.url();

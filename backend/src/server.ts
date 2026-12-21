@@ -3,6 +3,7 @@ import { contactEnvelope } from "./modules/contact.js";
 import { mongo, cleanup, indexComments } from "./modules/comments.js";
 import { configured } from "./modules/payments/stripe.js";
 import { deliverBillingEmails } from "./modules/payments/email.js";
+import { deliverPublicationEmails } from "./modules/artworks/email.js";
 import { createApp } from "./app.js";
 import { imgbb } from "./integrations/imgbb.js";
 import { serverEnv } from "./config/env.js";
@@ -40,9 +41,7 @@ const identity = createIdentity(db.prisma, {
     });
   },
   async sendLink(to, url, code) {
-    await customerMail.sendMail(
-      verificationMessage(sender, to, url, code),
-    );
+    await customerMail.sendMail(verificationMessage(sender, to, url, code));
   },
 });
 const comments = mongo(db.pool, process.env);
@@ -67,6 +66,27 @@ const maintenance = setInterval(syncComments, 30000);
 maintenance.unref();
 void syncComments();
 const payments = configured(db.pool, env.BETTER_AUTH_URL, process.env);
+const contactInbox = env.CONTACT_TO;
+let publishing = false;
+async function notifyPublication() {
+  if (publishing) return;
+  publishing = true;
+  try {
+    await deliverPublicationEmails(
+      db.pool,
+      env.BETTER_AUTH_URL,
+      contactInbox,
+      (message) => customerMail.sendMail({ from: sender, ...message }),
+    );
+  } catch {
+    console.warn("Publication email queue unavailable");
+  } finally {
+    publishing = false;
+  }
+}
+const publicationTimer = setInterval(notifyPublication, 5000);
+publicationTimer.unref();
+void notifyPublication();
 let delivering = false;
 async function notifyBuyers() {
   if (!payments || delivering) return;
@@ -99,7 +119,6 @@ async function reconcile() {
 const timer = setInterval(reconcile, 60000);
 timer.unref();
 void reconcile();
-const contactInbox = env.CONTACT_TO;
 const server = createApp(
   (sql, args) => db.pool.query(sql, args),
   db.check,
@@ -115,6 +134,7 @@ const server = createApp(
 ).listen(env.PORT, () => console.log("ArtHub listening on port", env.PORT));
 
 function shutdown() {
+  clearInterval(publicationTimer);
   clearInterval(emailTimer);
   clearInterval(timer);
   clearInterval(maintenance);

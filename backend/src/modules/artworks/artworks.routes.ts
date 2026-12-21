@@ -43,12 +43,18 @@ export function artworkRoutes(
         artist,
       );
       if (!quota.remaining) return null;
-      return db.query(
+      const created = await db.query(
         `INSERT INTO artworks(title,category,description,image_url,upload_id,price_cents,stock,artist,is_print)
        SELECT $1,$2,$3,url,id,$5,$6,owner_id,$8 FROM uploads
        WHERE id=$4 AND owner_id=$7 AND purpose='artwork' RETURNING *`,
         [...values(data), artist, data.isPrint ?? data.stock > 1],
       );
+      if (created.rowCount)
+        await db.query(
+          "INSERT INTO publication_emails(artwork,recipient) VALUES ($1,'artist'),($1,'admin')",
+          [created.rows[0].id],
+        );
+      return created;
     });
     if (!result) return fail(res, "PUBLICATION_LIMIT");
     const { rows } = result;

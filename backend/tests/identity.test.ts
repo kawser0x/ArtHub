@@ -13,6 +13,7 @@ import { createIdentity } from "../src/auth/better-auth.js";
 import { createApp } from "../src/app.js";
 import nodemailer from "nodemailer";
 import { verificationMessage } from "../src/auth/verification.js";
+import { deliverPublicationEmails } from "../src/modules/artworks/email.js";
 import { googleCredentials } from "../src/config/env.js";
 
 async function setupIdentity(
@@ -820,6 +821,7 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
     400,
   );
   assert.equal(await db.prisma.artwork.count(), 0);
+  assert.equal(await db.prisma.publicationEmail.count(), 0);
   const created = await request("/artworks", artist, {
     ...body, stock: undefined, title: "  Print  ", description:"  Block print  ", priceCents: 2901,
   });
@@ -837,6 +839,35 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
   assert.equal(catalog[0].price_cents,2901);
   assert.equal(row.image_url, url);
   assert.equal(row.upload_id, uploadId);
+  const notices: { to: string; subject: string; text: string }[] = [];
+  let offline = true;
+  const deliver = (admin?: string) =>
+    deliverPublicationEmails(db.pool, origin, admin, async (mail) => {
+      if (offline && mail.to === "admin@example.org") throw Error("SMTP down");
+      notices.push(mail);
+    });
+  assert.equal(await db.prisma.publicationEmail.count(), 2);
+  await deliver();
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].to, "owner@example.org");
+  assert.match(notices[0].subject, /live/);
+  await deliver("admin@example.org");
+  assert.equal(notices.length, 1);
+  const deferred = await db.pool.query(
+    "UPDATE publication_emails SET next_attempt=now() WHERE recipient='admin' AND next_attempt>now() AND sent_at IS NULL",
+  );
+  assert.equal(deferred.rowCount, 1);
+  offline = false;
+  await Promise.all([deliver("admin@example.org"), deliver("admin@example.org")]);
+  assert.equal(notices.length, 2);
+  assert.equal(notices[1].to, "admin@example.org");
+  assert.match(notices[1].text, /Test published/);
+  for (const mail of notices) {
+    assert.ok(mail.text.includes(origin + "/artworks/" + row.id));
+    assert.match(mail.text, /Title: Print/);
+    assert.match(mail.text, /\$29\.01 USD/);
+    assert.doesNotMatch(mail.text, /@example.org/);
+  }
   assert.equal(
     (await request("/artworks/" + row.id, artist, body, "PUT")).status,
     200,
@@ -870,6 +901,12 @@ test("image uploads validate bytes and bind artwork writes to owner and purpose"
   assert.equal((await request("/artworks/" + fifth.id, artist, body, "PUT")).status, 200);
   assert.equal((await request("/artworks", other, body)).status, 404);
   assert.equal(await db.prisma.artwork.count(), 5);
+  assert.equal(await db.prisma.publicationEmail.count(), 10);
+  assert.equal((await request("/artworks/" + fifth.id, artist, undefined, "DELETE")).status, 204);
+  await deliver("admin@example.org");
+  assert.equal(notices.length, 8);
+  assert.ok(notices.every((mail) => !mail.text.includes(fifth.id)));
+  assert.equal(await db.prisma.publicationEmail.count({ where: { nextAttempt: { not: null } } }), 0);
   assert.equal(calls, 3);
   for (const format of ["jpeg", "webp"] as const) {
     const converted = await sharp(png).toFormat(format).toBuffer();

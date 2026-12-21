@@ -32,7 +32,21 @@ model User {
   @@map("users")
 }
 
+model PublicationEmail {
+  artworkId   String    @map("artwork") @db.Uuid
+  artwork     Artwork   @relation(fields: [artworkId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  recipient   String
+  attempts    Int       @default(0)
+  nextAttempt DateTime? @default(now()) @map("next_attempt") @db.Timestamptz(6)
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+
+  @@id([artworkId, recipient])
+  @@index([nextAttempt], map: "publication_emails_due")
+  @@map("publication_emails")
+}
+
 model Artwork {
+  publicationEmails PublicationEmail[]
   isPrint Boolean @default(false) @map("is_print")
   soldOriginal Boolean @default(false) @map("sold_original")
   held Int @default(0)
